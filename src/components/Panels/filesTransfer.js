@@ -22,6 +22,8 @@ import { espHttpURL, getBrowserTime } from "../Helpers"
 import { CenterLeft, Progress } from "../Controls"
 import { showConfirmationModal, showProgressModal } from "../Modal"
 import { files } from "../../targets"
+import { hasBinaryFileTransfer } from "../../targets/Printer3D/Marlin/binaryTransferCapability"
+import { createMarlinBinaryTransfer } from "../../targets/Printer3D/Marlin/binaryFileTransfer"
 
 //Upload / download logic of the files panel. The panel builds ctx with
 //its live state: the module-level currentFS / currentPath / filesListCache
@@ -40,13 +42,103 @@ const createFilesTransfer = (ctx) => {
         setIsLoading,
         getCurrentFS,
         onRefresh,
+        ws,
+        setIsPingPaused,
     } = ctx
 
     const uploadFiles = () => {
-        setIsLoading(true)
         const currentFS = getCurrentFS()
-        const cmd = files.command(currentFS, "upload", currentPath[currentFS])
         const list = fileref.current.files
+        const selectedBinFile = Array.from(list).find((file) =>
+            file.name.toLowerCase().endsWith(".bin")
+        )
+        if (selectedBinFile && currentFS === "FLASH") {
+            toasts.addToast({
+                content: "Firmware .bin files must be uploaded to an SD destination, not ESP flash",
+                type: "error",
+            })
+            modals.removeModal(modals.getModalIndex("upload"))
+            return
+        }
+
+        if (list.length > 0) {
+            const unsupported = Array.from(list).find((file) =>
+                !files.capability(
+                    currentFS,
+                    "Upload",
+                    currentPath[currentFS],
+                    file.name
+                )
+            )
+            if (unsupported) {
+                const eMsg = files.capability(
+                    currentFS,
+                    "Upload",
+                    currentPath[currentFS],
+                    unsupported.name,
+                    true
+                )
+                toasts.addToast({ content: T(eMsg), type: "error" })
+                modals.removeModal(modals.getModalIndex("upload"))
+                return
+            }
+        }
+
+        setIsLoading(true)
+
+        if ((currentFS === "SD" || currentFS === "LCDSD" || currentFS === "USB") && hasBinaryFileTransfer() && list.length === 1) {
+            let transfer = null
+            showProgressModal({
+                modals,
+                title: T("S32"),
+                button1: {
+                    cb: () => transfer && transfer.cancel(),
+                    text: T("S28"),
+                },
+                content: <Progress progressBar={progressBar} max="100" />,
+            })
+
+            const sendCommand = (command) => new Promise((resolve, reject) => {
+                createNewRequest(
+                    espHttpURL("command", { cmd: command }),
+                    { method: "GET", echo: command },
+                    { onSuccess: resolve, onFail: reject }
+                )
+            })
+
+            transfer = createMarlinBinaryTransfer({
+                ws,
+                sendCommand,
+                setPingPaused: setIsPingPaused,
+                onProgress: (percent) => {
+                    if (progressBar.update) progressBar.update(percent)
+                },
+                onSuccess: () => {
+                    modals.removeModal(modals.getModalIndex("progression"))
+                    setIsLoading(false)
+                    onRefresh(null, false)
+                },
+                onFail: (error) => {
+                    modals.removeModal(modals.getModalIndex("progression"))
+                    toasts.addToast({ content: error, type: "error" })
+                    setIsLoading(false)
+                },
+                onCancel: () => {
+                    modals.removeModal(modals.getModalIndex("progression"))
+                    setIsLoading(false)
+                },
+            })
+
+            const mountCommand = currentFS === "LCDSD"
+                ? "M21 L"
+                : currentFS === "USB"
+                    ? "M21 U"
+                    : "M21 S"
+            transfer.run(list[0], mountCommand)
+            return
+        }
+
+        const cmd = files.command(currentFS, "upload", currentPath[currentFS])
         if (list.length > 0) {
             showProgressModal({
                 modals,

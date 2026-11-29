@@ -25,6 +25,7 @@ import {
     filterResultFiles,
 } from "../../../components/Helpers"
 import { useUiContextFn, useSettingsContextFn } from "../../../contexts"
+import { hasBinaryFileTransfer } from "./binaryTransferCapability"
 
 //Extract information from string - specific to FW / source
 const formatFileSerialLine = (lines) => {
@@ -61,7 +62,7 @@ const capabilities = {
         if (eMsg) return "E1"
         //TODO
         //check 8.1 if become true
-        return useSettingsContextFn.getValue("SerialProtocol") == "MKS"
+        return hasBinaryFileTransfer()
     },
     UploadMultiple: () => {
         return false

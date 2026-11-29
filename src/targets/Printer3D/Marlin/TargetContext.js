@@ -51,6 +51,7 @@ import {
     isStreamingStatus,
     getStreamingStatus,
 } from "./filters"
+import { setPrinterCapability } from "./binaryTransferCapability"
 
 /*
  * Local const
@@ -65,6 +66,13 @@ useTargetContextFn.isStaId = (subsectionId, label, fieldData) => {
 }
 
 const printerCapabilities = []
+useTargetContextFn.getPrinterCapability = (name) => {
+    const capability = printerCapabilities.find((item) => item.name === name)
+    return capability ? capability.value : undefined
+}
+useTargetContextFn.hasPrinterCapability = (name, value = "1") => {
+    return useTargetContextFn.getPrinterCapability(name) === value
+}
 
 const TargetContextProvider = ({ children }) => {
     //format is x:value, y:value, z:value
@@ -235,6 +243,7 @@ const TargetContextProvider = ({ children }) => {
                         name: cap.name,
                         value: cap.value,
                     })
+                    setPrinterCapability(cap.name, cap.value)
                 })
             } else if (isSensor(data)) {
                 const result = getSensor(data)

@@ -23,7 +23,7 @@ import { T } from "../Translations"
 import { useHttpFn } from "../../hooks"
 import { espHttpURL } from "../Helpers"
 import { Loading, ButtonImg } from "../Controls"
-import { useUiContext, useUiContextFn } from "../../contexts"
+import { useUiContext, useUiContextFn, useWsContext } from "../../contexts"
 import { showModal, showConfirmationModal } from "../Modal"
 import {
     HardDrive,
@@ -35,6 +35,7 @@ import {
     XCircle,
 } from "preact-feather"
 import { files, processor } from "../../targets"
+import { hasBinaryFileTransfer } from "../../targets/Printer3D/Marlin/binaryTransferCapability"
 import { Menu as PanelMenu, PanelShell } from "./"
 import { createFilesTransfer } from "./filesTransfer"
 import { FileLine } from "./FileLine"
@@ -71,8 +72,10 @@ const FilesPanel = () => {
     const [fileSystem, setFileSystem] = useState(currentFS)
     const [filesList, setFilesList] = useState(filesListCache[currentFS])
     const [menu, setMenu] = useState(null)
+    const [transferCapabilityVersion, setTransferCapabilityVersion] = useState(0)
     const { createNewRequest, abortRequest } = useHttpFn
     const { modals, toasts } = useUiContext()
+    const { ws, setIsPingPaused } = useWsContext()
     const fileref = useRef()
     const dropRef = useRef()
     const progressBar = {}
@@ -325,6 +328,8 @@ const FilesPanel = () => {
         setIsLoading,
         getCurrentFS: () => currentFS,
         onRefresh,
+        ws,
+        setIsPingPaused,
     })
 
     const dropHandlers = getFileDropHandlers({
@@ -459,7 +464,24 @@ const FilesPanel = () => {
             })
         }
         setMenu(newMenu())
-    }, [fileSystem])
+    }, [fileSystem, transferCapabilityVersion])
+
+    useEffect(() => {
+        if (currentFS === "" || typeof createNewRequest !== "function") return
+        createNewRequest(
+            espHttpURL("command", { cmd: "M115" }),
+            { method: "GET", echo: "M115" },
+            {
+                onSuccess: () => {
+                    setTimeout(() => {
+                        if (hasBinaryFileTransfer()) {
+                            setTransferCapabilityVersion((value) => value + 1)
+                        }
+                    }, 100)
+                },
+            }
+        )
+    }, [])
 
     return (
         <PanelShell
