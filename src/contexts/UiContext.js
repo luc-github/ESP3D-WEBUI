@@ -104,7 +104,22 @@ const UiContextProvider = ({ children }) => {
             ":" +
             now.getSeconds().toString().padStart(2, "0")
 
-        setToasts([...toastsRef.current, { ...newToast, id }])
+        const current = toastsRef.current
+        const dupIndex = current.findIndex(
+            (toast) =>
+                toast.content === newToast.content &&
+                toast.type === newToast.type
+        )
+        if (dupIndex !== -1) {
+            //same toast already displayed: replace it in place (new id
+            //remounts the component and restarts its display timer)
+            //instead of stacking a new one
+            const updated = [...current]
+            updated[dupIndex] = { ...newToast, id }
+            setToasts(updated)
+        } else {
+            setToasts([...current, { ...newToast, id }])
+        }
         setNotifications([
             ...notificationsRef.current,
             { ...newToast, id, time },
