@@ -147,7 +147,7 @@ const JogPanel = () => {
     const { modals, toasts, panels } = useUiContext()
     const { createNewRequest } = useHttpFn
     const [currentSelectedAxis, setCurrentSelectedAxis] = useState(currentAxis)
-    const { positions, states } = useTargetContext()
+    const { positions, states, status } = useTargetContext()
     const workUnit =
         states && states.units && states.units.value == "G20" ? "in" : "mm"
     const jogDistances = parseJogDistances(
@@ -764,9 +764,17 @@ const JogPanel = () => {
                             onclick={(e) => {
                                 useUiContextFn.haptic()
                                 e.target.blur()
-                                const cmds = useUiContextFn
-                                    .getValue("jogstopcmd")
-                                    .split(";")
+                                //During homing or alarm a jog cancel is a
+                                //no-op in grbl/grblHAL, a soft reset is
+                                //needed to abort the homing cycle
+                                const cmds =
+                                    status &&
+                                    (status.state == "Home" ||
+                                        status.state == "Alarm")
+                                        ? ["#SOFTRESET#"]
+                                        : useUiContextFn
+                                              .getValue("jogstopcmd")
+                                              .split(";")
                                 cmds.forEach((cmd) => {
                                     SendCommand(cmd)
                                 })
