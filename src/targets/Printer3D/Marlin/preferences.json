@@ -83,7 +83,7 @@
                         "id": "lcdsdlistcmd",
                         "type": "text",
                         "label": "P125",
-                        "value": "M21 L;M20",
+                        "value": "M21 P2;M20",
                         "help": "S97",
                         "depend": [{ "id": "lcdsd", "value": true }, { "id": "showfilespanel", "value": true }]
                     },
@@ -91,7 +91,7 @@
                         "id": "lcdsdplaycmd",
                         "type": "text",
                         "label": "P126",
-                        "value": "M21 L;M23 #;M24",
+                        "value": "M21 P2;M23 #;M24",
                         "help": "S97",
                         "depend": [{ "id": "lcdsd", "value": true }, { "id": "showfilespanel", "value": true }]
                     },
@@ -99,7 +99,7 @@
                         "id": "lcdsddeletecmd",
                         "type": "text",
                         "label": "P127",
-                        "value": "M21 L;M30 #",
+                        "value": "M21 P2;M30 #",
                         "help": "S97",
                         "depend": [{ "id": "lcdsd", "value": true }, { "id": "showfilespanel", "value": true }]
                     },
@@ -129,7 +129,7 @@
                         "id": "usblistcmd",
                         "type": "text",
                         "label": "P128",
-                        "value": "M21 U;M20",
+                        "value": "M21 P1;M20",
                         "help": "S97",
                         "depend": [{ "id": "usb", "value": true }, { "id": "showfilespanel", "value": true }]
                     },
@@ -137,7 +137,7 @@
                         "id": "usbplaycmd",
                         "type": "text",
                         "label": "P129",
-                        "value": "M21 U;M23 #;M24",
+                        "value": "M21 P1;M23 #;M24",
                         "help": "S97",
                         "depend": [{ "id": "usb", "value": true }, { "id": "showfilespanel", "value": true }]
                     },
@@ -145,7 +145,7 @@
                         "id": "usbdeletecmd",
                         "type": "text",
                         "label": "P130",
-                        "value": "M21 U;M30 #",
+                        "value": "M21 P1;M30 #",
                         "help": "S97",
                         "depend": [{ "id": "usb", "value": true }, { "id": "showfilespanel", "value": true }]
                     },

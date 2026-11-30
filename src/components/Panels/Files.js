@@ -23,7 +23,7 @@ import { T } from "../Translations"
 import { useHttpFn } from "../../hooks"
 import { espHttpURL } from "../Helpers"
 import { Loading, ButtonImg } from "../Controls"
-import { useUiContext, useUiContextFn, useWsContext } from "../../contexts"
+import { useUiContext, useUiContextFn, useWsContext, useSettingsContext } from "../../contexts"
 import { showModal, showConfirmationModal } from "../Modal"
 import {
     HardDrive,
@@ -76,6 +76,7 @@ const FilesPanel = () => {
     const { createNewRequest, abortRequest } = useHttpFn
     const { modals, toasts } = useUiContext()
     const { ws, setIsPingPaused } = useWsContext()
+    const { connectionSettings, activity } = useSettingsContext()
     const fileref = useRef()
     const dropRef = useRef()
     const progressBar = {}
@@ -330,6 +331,9 @@ const FilesPanel = () => {
         onRefresh,
         ws,
         setIsPingPaused,
+        dataSocketHost: connectionSettings.current.WebSocketIP,
+        dataSocketPort: connectionSettings.current.WebSocketPort,
+        dataSocketSecure: window.location.protocol === "https:",
     })
 
     const dropHandlers = getFileDropHandlers({

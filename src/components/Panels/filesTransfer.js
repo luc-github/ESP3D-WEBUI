@@ -44,6 +44,7 @@ const createFilesTransfer = (ctx) => {
         onRefresh,
         ws,
         setIsPingPaused,
+        activity,
     } = ctx
 
     const uploadFiles = () => {
@@ -127,14 +128,15 @@ const createFilesTransfer = (ctx) => {
                     modals.removeModal(modals.getModalIndex("progression"))
                     setIsLoading(false)
                 },
+                activity,
             })
 
             const mountCommand = currentFS === "LCDSD"
-                ? "M21 L"
+                ? "M21 P2"
                 : currentFS === "USB"
-                    ? "M21 U"
-                    : "M21 S"
-            transfer.run(list[0], mountCommand)
+                    ? "M21 P1"
+                    : "M21 P0"
+            transfer.run(list[0], mountCommand, activity)
             return
         }
 
