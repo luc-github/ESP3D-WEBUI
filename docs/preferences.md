@@ -138,6 +138,8 @@ It is a json file but with specific format.
   "zpos": "100",
   "homecmd": "G28 $",
   "motoroff": "M84",
+  "jogdistances": "100;10;1;0.1",
+  "jogdistancesz": "10;1;0.1;0.01",
   "keymap": [
    {
     "id": "btn+X",
@@ -205,24 +207,24 @@ It is a json file but with specific format.
     "key": "M"
    },
    {
-    "id": "move_100",
-    "name": "move_100",
-    "key": "1"
+    "id": "btndistSel+",
+    "name": "btndistSel+",
+    "key": "+"
    },
    {
-    "id": "move_10",
-    "name": "move_10",
-    "key": "2"
+    "id": "btndistSel-",
+    "name": "btndistSel-",
+    "key": "-"
    },
    {
-    "id": "move_1",
-    "name": "move_1",
-    "key": "3"
+    "id": "btndistSelZ+",
+    "name": "btndistSelZ+",
+    "key": "Alt++"
    },
    {
-    "id": "move_0_1",
-    "name": "move_0_1",
-    "key": "4"
+    "id": "btndistSelZ-",
+    "name": "btndistSelZ-",
+    "key": "Alt+-"
    },
    {
     "id": "btnEStop",
@@ -472,6 +474,8 @@ The json has same number of sections as the WebUI has panels.
                     },
                     {
                         "id": "extruderpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "value": "190;220;230",
@@ -509,6 +513,8 @@ The json has same number of sections as the WebUI has panels.
                     },
                     {
                         "id": "bedpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "value": "50;90;110",
@@ -545,6 +551,8 @@ The json has same number of sections as the WebUI has panels.
                     },
                     {
                         "id": "chamberpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "append": "P72",
@@ -690,10 +698,34 @@ It is used to select a text value
    - "help" (optionnal) a string with a help text in tooltip
    - "placeholder" (optionnal) a string with a placeholder text
    - "depend" (optionnal) to show or hide a field based on the value of another field
-   - "min" (optionnal) minimum length of the text
-   - "max" (optionnal) maximum length of the text
-   - "regexpattern" (optionnal) a string with a regex to validate the text
+   - "min" (optionnal) minimum length of the text, or minimum value of each entry for a list (see "separator")
+   - "max" (optionnal) maximum length of the text, or maximum value of each entry for a list (see "separator")
+   - "regexpattern" (optionnal) a string with a regex to validate the text, ignored for a list
    - "append" (optionnal) a string to append to the value input like a unit
+   - "separator" (optionnal) marks the text as a list of values separated by this string, usually `;`
+   - "min_count" (optionnal) for a list, minimum number of entries, default is 1, use 0 to allow an empty list
+   - "max_count" (optionnal) for a list, maximum number of entries, default is no limit
+
+   For a list:
+   - empty entries are invalid (`100;;10` or a trailing `;`)
+   - when "min" or "max" is set, each entry must be a number within the range
+   - the tooltip shows the expected number of entries, e.g. `use ; to separate (4 entries)`
+
+   Example, 4 jog distances in mm:
+   ```json
+   {
+       "id": "jogdistances",
+       "type": "text",
+       "label": "P125",
+       "value": "100;10;1;0.1",
+       "separator": ";",
+       "min_count": 4,
+       "max_count": 4,
+       "min": "0.001",
+       "append": "P16",
+       "help": "S97"
+   }
+   ```
 
 6. "list":
 It is used in interface tab to select a value from a list (macros, extracontent, panels order, shorkeys)
@@ -796,4 +828,51 @@ If you need to combine 2 or more conditions it is also possible
 ],
 ```
 
+### Jog distances
 
+The jog step distances of the Jog panels are set by text lists (see "separator"):
+
+| Target | Setting | Default | Rules |
+|---|---|---|---|
+| 3D printer | `jogdistances` (X and Y) | `100;10;1;0.1` | exactly 4 values in mm, they are the 4 rings of the jog SVG |
+| 3D printer | `jogdistancesz` (Z) | `10;1;0.1;0.01` | exactly 4 values in mm, they are the 4 levels of the Z bar |
+| CNC | `jogdistances` (X and Y) | `mm;100;50;10;1;0.1;in;1;0.5;0.1;0.01;0.001` | `mm` and `in` tags start the list used for each work unit, values without tag are mm |
+| CNC | `jogdistancesz` (Z) | `mm;10;1;0.1;0.01;in;0.5;0.1;0.01;0.001` | same format |
+| CNC | `jogdistancesabc` (A, B, C) | `90;45;10;1;0.1` | degrees for rotary axes, not converted by G20 |
+
+If a saved 3D printer list has not exactly 4 different values, the default list is used.
+
+Keyboard shortcuts select the next or previous distance:
+- `btndistSel+` / `btndistSel-` for X and Y
+- `btndistSelZ+` / `btndistSelZ-` for Z
+- `btndistSelA+` / `btndistSelA-` for the extra axes (CNC)
+
+### Command variables
+
+Commands sent from panels, macros and the terminal can contain variables, written `#name#`, replaced by their current value when the command is sent.
+The terminal panel menu entry `Commands variables` lists all variables with their current value, a click on a name inserts it in the command line.
+In the panels, the tooltip of a field label shows the variable it sets.
+
+CNC variables:
+
+| Variable | Value |
+|---|---|
+| `#pos_x#`, `#pos_y#`, `#pos_z#`... | machine position of each axis |
+| `#pos_wx#`, `#pos_wy#`, `#pos_wz#`... | work position of each axis |
+| `#prb_x#`, `#prb_y#`, `#prb_z#`... | last probe result of each axis |
+| `#laser_max#` | laser panel maximum power |
+| `#selected_axis#` | probe panel axis |
+| `#probe_type#` | probe panel type: G38.2, G38.3, G38.4 or G38.5 |
+| `#probe_max#` | probe panel maximum distance |
+| `#probe_retract#` | probe panel retract distance, always positive |
+| `#probe_retract_dir#` | retract distance signed to move away from the probed surface: positive for G38.2/G38.3, negative for G38.4/G38.5 |
+| `#probe_feedrate#` | probe panel feed rate |
+| `#probe_thickness#` | probe panel touch plate thickness |
+| `#SOFTRESET#`, `#FEEDHOLD#`, `#FO+10#`... | real time commands, not printable |
+
+The probe panel variables are set when the probe panel is displayed and each time a field changes.
+
+The default probe post command (`probepostcommand`) sets the work origin then retracts:
+```
+G10 L20 P0 #selected_axis##probe_thickness#;G91;G0 #selected_axis##probe_retract_dir#;G90
+```

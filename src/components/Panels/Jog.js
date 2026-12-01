@@ -27,9 +27,18 @@ import { showModal } from "../Modal"
 import { useTargetContext } from "../../targets"
 import { Menu as PanelMenu, PanelShell } from "./"
 import { JogSvg } from "./JogSvg"
+import { JogDistanceSelector, parseJogDistances } from "./JogDistanceSelector"
 
 let currentFeedRate = []
-let jogDistance = 100
+//current jog distance per group: xy for X/Y, z for Z
+const currentJogDistance = { xy: 100, z: 10 }
+//defaults used when a preference list is empty (printers jog in mm only)
+const defaultJogDistances = {
+    xy: { mm: [100, 10, 1, 0.1], in: [] },
+    z: { mm: [10, 1, 0.1, 0.01], in: [] },
+}
+//number of rings / Z segments drawn by the jog SVG
+const svgLevelsCount = 4
 let movetoX
 let movetoY
 let movetoZ
@@ -74,6 +83,24 @@ const JogPanel = () => {
     const [moveToTitleZ, setMoveToTitleZ] = useState(T("P75") + movetoZ)
     const id = "jogPanel"
     console.log(id)
+    //jogdistances is the XY list, jogdistancesz the Z list
+    //the SVG needs exactly 4 distinct distances (validated in settings),
+    //fall back to defaults if a stored value does not match
+    const svgDistances = (prefId, fallback) => {
+        const list = parseJogDistances(
+            useUiContextFn.getValue(prefId),
+            fallback
+        ).mm
+        return new Set(list).size == svgLevelsCount ? list : fallback.mm
+    }
+    const jogDistances = {
+        xy: svgDistances("jogdistances", defaultJogDistances.xy),
+        z: svgDistances("jogdistancesz", defaultJogDistances.z),
+    }
+    Object.keys(jogDistances).forEach((group) => {
+        if (!jogDistances[group].includes(currentJogDistance[group]))
+            currentJogDistance[group] = jogDistances[group][0]
+    })
 
     //Send a request to the ESP
     const SendCommand = (command) => {
@@ -119,20 +146,17 @@ const JogPanel = () => {
         let feedrate = axis.startsWith("Z")
             ? currentFeedRate["zfeedrate"]
             : currentFeedRate["xyfeedrate"]
+        //SVG buttons give their own distance, panel buttons use the selectors
         if (distance) movement = axis + distance
-        else movement = axis + jogDistance
+        else
+            movement =
+                axis + currentJogDistance[axis.startsWith("Z") ? "z" : "xy"]
         let cmd = "G91\nG1 " + movement + " F" + feedrate + "\nG90"
         if (id && currentButtonPressed != id) {
             console.log(id, " is different than ", currentButtonPressed)
             return
         }
         SendCommand(cmd)
-    }
-
-    //click distance button
-    const onCheck = (e, distance) => {
-        e.target.blur()
-        jogDistance = distance
     }
 
     //mouse hover jog button
@@ -452,6 +476,15 @@ const JogPanel = () => {
                             </Button>
                         </div>
 
+                        <JogDistanceSelector
+                            group="xy"
+                            label="XY"
+                            unit="mm"
+                            distances={jogDistances.xy}
+                            getCurrent={() => currentJogDistance.xy}
+                            onSelect={(d) => (currentJogDistance.xy = d)}
+                            tooltip={T("P125")}
+                        />
                         <div class="m-1 jog-buttons-container">
                             <Button
                                 m2
@@ -494,84 +527,15 @@ const JogPanel = () => {
                                 -Z
                             </Button>
                         </div>
-                        <div class="m-1 p-2 jog-buttons-container">
-                            <div class="btn-group jog-distance-selector-container">
-                                <center class="jog-distance-selector-header">
-                                    mm
-                                </center>
-
-                                <div
-                                    class="flatbtn tooltip tooltip-left"
-                                    data-tooltip={T("P78")}
-                                >
-                                    <input
-                                        type="radio"
-                                        id="move_100"
-                                        name="select_distance"
-                                        value="100"
-                                        checked={jogDistance == 100}
-                                        onclick={(e) => {
-                                            useUiContextFn.haptic()
-                                            onCheck(e, 100)
-                                        }}
-                                    />
-                                    <label for="move_100">100</label>
-                                </div>
-                                <div
-                                    class="flatbtn tooltip tooltip-left"
-                                    data-tooltip={T("P78")}
-                                >
-                                    <input
-                                        type="radio"
-                                        id="move_10"
-                                        name="select_distance"
-                                        value="10"
-                                        checked={jogDistance == 10}
-                                        onclick={(e) => {
-                                            useUiContextFn.haptic()
-                                            onCheck(e, 10)
-                                        }}
-                                    />
-                                    <label for="move_10">10</label>
-                                </div>
-                                <div
-                                    class="flatbtn tooltip tooltip-left"
-                                    data-tooltip={T("P78")}
-                                >
-                                    <input
-                                        type="radio"
-                                        id="move_1"
-                                        name="select_distance"
-                                        value="1"
-                                        checked={jogDistance == 1}
-                                        onclick={(e) => {
-                                            useUiContextFn.haptic()
-                                            onCheck(e, 1)
-                                        }}
-                                    />
-                                    <label for="move_1">1</label>
-                                </div>
-                                <div
-                                    class="flatbtn tooltip tooltip-left"
-                                    data-tooltip={T("P78")}
-                                >
-                                    <input
-                                        type="radio"
-                                        id="move_0_1"
-                                        name="select_distance"
-                                        value="0.1"
-                                        checked={jogDistance == 0.1}
-                                        onclick={(e) => {
-                                            useUiContextFn.haptic()
-                                            onCheck(e, 0.1)
-                                        }}
-                                    />
-                                    <label class="last-button" for="move_0_1">
-                                        0.1
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
+                        <JogDistanceSelector
+                            group="z"
+                            label="Z"
+                            unit="mm"
+                            distances={jogDistances.z}
+                            getCurrent={() => currentJogDistance.z}
+                            onSelect={(d) => (currentJogDistance.z = d)}
+                            tooltip={T("P126")}
+                        />
                     </div>
                 </div>
 
@@ -614,6 +578,8 @@ const JogPanel = () => {
                             onOut={onOut}
                             onHoverJog={onHoverJog}
                             onOutJog={onOutJog}
+                            xyDistances={jogDistances.xy}
+                            zDistances={jogDistances.z}
                         />
                     </div>
                 )}

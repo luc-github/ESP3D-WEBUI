@@ -34,6 +34,7 @@ import { T } from "../Translations"
 import { eventBus } from "../../hooks/eventBus"
 import { useUiContextFn } from "../../contexts"
 import { Search } from "preact-feather"
+import { listCountHint } from "../Helpers"
 
 const buttonIcons = { Search }
 
@@ -108,13 +109,23 @@ const Field = (props) => {
                     <Boolean {...props} />
                 </FormGroup>
             )
-        default:
-            //input
+        default: {
+            //input - a list of values gets its expected entries count in the tooltip
+            let inputProps = props
+            if (props.separator) {
+                const hint = listCountHint(props)
+                const base = T(help || "S97")
+                inputProps = {
+                    ...props,
+                    help: hint ? base + " (" + hint + ")" : base,
+                }
+            }
             return (
-                <FormGroup {...props}>
-                    <Input {...props} />
+                <FormGroup {...inputProps}>
+                    <Input {...inputProps} />
                 </FormGroup>
             )
+        }
     }
 }
 export { Field }

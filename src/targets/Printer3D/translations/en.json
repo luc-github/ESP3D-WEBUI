@@ -121,5 +121,11 @@
     "processing": "Processing",
     "heating": "Heating",
     "controls": "Extra Controls panel",
-    "status": "Status panel"
+    "status": "Status panel",
+    "P125": "XY jogging distances",
+    "P126": "Z jogging distances",
+    "btndistSel+": "Next XY jog distance",
+    "btndistSel-": "Previous XY jog distance",
+    "btndistSelZ+": "Next Z jog distance",
+    "btndistSelZ-": "Previous Z jog distance"
 }

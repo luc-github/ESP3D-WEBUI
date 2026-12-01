@@ -340,6 +340,16 @@ const LaserPanel = () => {
                                                         id={element.id}
                                                         type={element.type}
                                                         label={T(element.label)}
+                                                        labelTooltip={
+                                                            element.variableName
+                                                                ? T(
+                                                                      "S278"
+                                                                  ).replace(
+                                                                      "$",
+                                                                      element.variableName
+                                                                  )
+                                                                : null
+                                                        }
                                                         append={element.append}
                                                         min={element.min}
                                                         max={element.max}

@@ -18,34 +18,87 @@ JogSvg.js - ESP3D WebUI component file
 import { h } from "preact"
 import { T } from "../Translations"
 
-//Jog rings: each direction is the reference path rotated by 90 degrees steps
-const rings = [
-    {
-        key: "100",
-        distance: "100",
-        fill: "#c0c0c0",
-        cls: "std",
-        d: "M-60 -67.07 L-75.93,-83 A112.5,112.5 0 0,1 75,-83 L60,-67.07 A90,90 0 0,0 -60.00,-67.07 z",
-    },
-    {
-        key: "10",
-        distance: "10",
-        fill: "#d0d0d0",
-        d: "M-44.06 -51.13 L-60,-67.07 A90,90 0 0,1 60,-67 L44.06,-51.13 A67.5,67.5 0 0,0 -44.06,-51.13 z",
-    },
-    {
-        key: "1",
-        distance: "1",
-        fill: "#e0e0e0",
-        d: "M-28.09 -35.16 L-44.06,-51.13 A67.5,67.5 0 0,1 44.06,-51.13 L28.09,-35.16 A45,45 0 0,0 -28.09,-35.16 z",
-    },
-    {
-        key: "0_1",
-        distance: "0.1",
-        fill: "#f0f0f0",
-        d: "M-28.09 -35.16 A45,45 0 0,1 29.09,-35.16 L0,-7.07 z",
-    },
-]
+//Jog SVG geometry is generated from the jog distances lists:
+//- XY: concentric rings, largest distance outside, smallest in the center
+//- Z: bar segments, largest distance at the ends, smallest near the middle
+//With 4 distances the shapes match the original hand drawn SVG.
+
+//sort largest first, remove duplicates
+//the jog preferences are validated to hold exactly 4 distances (SVG layout)
+const svgLevels = (distances) => [...new Set(distances)].sort((a, b) => b - a)
+
+//id-safe key of a distance (0.1 -> 0_1)
+const distKey = (distance) => String(distance).replace(".", "_")
+
+//gray from dark (outer, index 0) to light (inner, last index)
+const levelFill = (index, count, from, to) => {
+    const v = Math.round(
+        count <= 1 ? to : from + ((to - from) * index) / (count - 1)
+    )
+    const hex = v.toString(16).padStart(2, "0")
+    return "#" + hex + hex + hex
+}
+
+//label circle radius and font size for a distance text
+//(labels only show on hover, one at a time, so they may overlap)
+const labelSize = (text, maxRadius) => {
+    const r = Math.min(maxRadius, 7 + 2.7 * text.length)
+    const font = Math.min(15, (2.8 * r) / Math.max(text.length, 1.5))
+    return { r: r.toFixed(1), font: font.toFixed(1) }
+}
+
+//XY rings: one quadrant sector (top), rotated for the other directions
+//sector edges are the diagonals shifted by 5 units (gap between quadrants)
+const ringGap = 7.07
+const ringOuter = 112.5
+const ringCore = 45
+const ringPoint = (r) => {
+    const x = (ringGap - Math.sqrt(2 * r * r - ringGap * ringGap)) / 2
+    return [x.toFixed(2), (x - ringGap).toFixed(2), (-x).toFixed(2)]
+}
+const buildRings = (distances) => {
+    const levels = svgLevels(distances)
+    const count = levels.length
+    const core = count > 1 ? ringCore : ringOuter
+    const width = count > 1 ? (ringOuter - ringCore) / (count - 1) : 0
+    return levels.map((distance, index) => {
+        const key = distKey(distance)
+        const fill = levelFill(index, count, 0xc0, 0xf0)
+        const text = String(distance)
+        let d
+        let mid
+        if (index == count - 1) {
+            //center: arc closed on the quadrant corner
+            const [xl, y, xr] = ringPoint(core)
+            d = `M${xl} ${y} A${core},${core} 0 0,1 ${xr},${y} L0,${-ringGap} z`
+            mid = core * 0.75
+        } else {
+            const rOut = ringOuter - index * width
+            const rIn = rOut - width
+            const [xo, yo, xro] = ringPoint(rOut)
+            const [xi, yi, xri] = ringPoint(rIn)
+            d = `M${xi} ${yi} L${xo},${yo} A${rOut},${rOut} 0 0,1 ${xro},${yo} L${xri},${yi} A${rIn},${rIn} 0 0,0 ${xi},${yi} z`
+            mid = (rOut + rIn) / 2
+        }
+        //label on the top-right diagonal, in the middle of the ring
+        const pos = (mid / Math.SQRT2).toFixed(1)
+        const size = labelSize(text, Math.max(width / 2 + 4, 9.5))
+        return {
+            key,
+            distance: text,
+            fill,
+            d,
+            label: {
+                id: "label_circle_" + key,
+                cx: 120 + Number(pos),
+                cy: 120 - Number(pos),
+                r: size.r,
+                font: size.font,
+                text,
+            },
+        }
+    })
+}
 
 const ringDirs = [
     { suffix: "V_top", rot: 0, axis: "V" },
@@ -54,12 +107,65 @@ const ringDirs = [
     { suffix: "H_left", rot: 270, axis: "H" },
 ]
 
-const labelCircles = [
-    { id: "label_circle_0_1", c: [144, 96, 9.5], t: [137, 99, 10, "0.1"] },
-    { id: "label_circle_1", c: [159.5, 80.5, 10.5], t: [155, 85, 14, "1"] },
-    { id: "label_circle_10", c: [175, 65, 12], t: [166, 70, 15, "10"] },
-    { id: "label_circle_100", c: [195, 45, 15], t: [182, 50, 15, "100"] },
-]
+//Z bar: each half (top 0..112, bottom 128..240) is split in segments,
+//outer segments slightly taller than inner ones
+const zHalf = 112
+const buildZBars = (distances) => {
+    const levels = svgLevels(distances)
+    const count = levels.length
+    const weights = levels.map((_, i) => 1 + 0.1 * (count - 1 - i))
+    const total = weights.reduce((a, b) => a + b, 0)
+    let y = 0
+    const top = []
+    const bottom = []
+    levels.forEach((distance, index) => {
+        const h = (zHalf * weights[index]) / total
+        const key = distKey(distance)
+        const fill = levelFill(index, count, 0xd0, 0xf0)
+        const text = String(distance)
+        const size = labelSize(text, 14)
+        const yb = 240 - y - h
+        const outer = index == 0
+        top.push({
+            id: "Z_top_" + key,
+            fill,
+            dir: "top",
+            dist: text,
+            //outer segment has rounded corners
+            path: outer
+                ? `M5,0 h30 a5,5 0 0,1 5,5 v${(h - 5).toFixed(2)} h-40 v${(5 - h).toFixed(2)} a5,5 0 0,1 5,-5 z`
+                : null,
+            rect: [0, y.toFixed(2), 40, h.toFixed(2)],
+            label: {
+                id: "z" + key,
+                cx: 20,
+                cy: (y + h / 2).toFixed(2),
+                r: size.r,
+                font: size.font,
+                text,
+            },
+        })
+        bottom.push({
+            id: "Z_bottom_" + key,
+            fill,
+            dir: "bottom",
+            dist: text,
+            path: outer
+                ? `M0,${yb.toFixed(2)} h40 v${(h - 5).toFixed(2)} a5,5 0 0,1 -5,5 h-30 a5,5 0 0,1 -5,-5 z`
+                : null,
+            rect: [0, yb.toFixed(2), 40, h.toFixed(2)],
+        })
+        y += h
+    })
+    //DOM order: top bars, middle spacer, smallest top over it, then bottom bars
+    const smallestTop = top.pop()
+    return [
+        ...top,
+        { id: "ZSpace", fill: "#000000", rect: [0, 112, 40, 16], deco: true },
+        smallestTop,
+        ...bottom.reverse(),
+    ]
+}
 
 const homeCorners = [
     {
@@ -99,80 +205,6 @@ const homeCorners = [
     },
 ]
 
-//Z jog bar, in DOM order (ZSpace sits before Z_top_0_1)
-//labels are only rendered on the top segments
-const zBars = [
-    {
-        id: "Z_top_100",
-        fill: "#d0d0d0",
-        path: " M5,0 h30 a5,5 0 0,1 5,5 v27 h-40 v-27 a5,5 0 0,1 5,-5 z",
-        dir: "top",
-        dist: "100",
-        label: "z100",
-    },
-    {
-        id: "Z_top_10",
-        fill: "#d0d0d0",
-        rect: [0, 32, 40, 30],
-        dir: "top",
-        dist: "10",
-        label: "z10",
-    },
-    {
-        id: "Z_top_1",
-        fill: "#e0e0e0",
-        rect: [0, 62, 40, 26],
-        dir: "top",
-        dist: "1",
-        label: "z1",
-    },
-    { id: "ZSpace", fill: "#000000", rect: [0, 112, 40, 16], deco: true },
-    {
-        id: "Z_top_0_1",
-        fill: "#f0f0f0",
-        rect: [0, 88, 40, 24],
-        dir: "top",
-        dist: "0.1",
-        label: "z0_1",
-    },
-    {
-        id: "Z_bottom_0_1",
-        fill: "#f0f0f0",
-        rect: [0, 128, 40, 24],
-        dir: "bottom",
-        dist: "0.1",
-    },
-    {
-        id: "Z_bottom_1",
-        fill: "#e0e0e0",
-        rect: [0, 152, 40, 26],
-        dir: "bottom",
-        dist: "1",
-    },
-    {
-        id: "Z_bottom_10",
-        fill: "#d0d0d0",
-        rect: [0, 178, 40, 30],
-        cls: "std r10",
-        dir: "bottom",
-        dist: "10",
-    },
-    {
-        id: "Z_bottom_100",
-        fill: "#d0d0d0",
-        path: " M0,208 h40 v27 a5,5 0 0,1 -5,5 h-30 a5,5 0 0,1 -5,-5 z",
-        dir: "bottom",
-        dist: "100",
-    },
-]
-
-const zLabels = {
-    z100: { c: [20, 16, 14], t: [8, 22, 14, "100"] },
-    z10: { c: [20, 47, 12], t: [11, 53, 15, "10"] },
-    z1: { c: [20, 75, 10.5], t: [16, 80, 14, "1"] },
-    z0_1: { c: [20, 100, 9.5], t: [13.5, 103.5, 10, "0.1"] },
-}
-
 const JogSvg = ({
     axes,
     dirs,
@@ -187,8 +219,12 @@ const JogSvg = ({
     onOut,
     onHoverJog,
     onOutJog,
+    xyDistances,
+    zDistances,
 }) => {
     const axisFor = (a) => (a == "V" ? axes.V : axes.H)
+    const rings = buildRings(xyDistances)
+    const zBars = buildZBars(zDistances)
     return (
         <svg
             viewBox="0 -5 325 255"
@@ -260,12 +296,7 @@ const JogSvg = ({
                 </g>
             ))}
             {rings.map((ring) => (
-                <g
-                    key={ring.key}
-                    id={"Jog" + ring.key}
-                    fill={ring.fill}
-                    class={ring.cls}
-                >
+                <g key={ring.key} id={"Jog" + ring.key} fill={ring.fill}>
                     {ringDirs.map((dir) => {
                         const bid = dir.suffix + "_" + ring.key
                         const labelId = "label_circle_" + ring.key
@@ -293,21 +324,23 @@ const JogSvg = ({
                     })}
                 </g>
             ))}
-            {labelCircles.map((label) => (
+            {rings.map(({ label }) => (
                 <g key={label.id} id={label.id} style="opacity:0.2">
                     <circle
                         class="scl"
-                        cx={label.c[0]}
-                        cy={label.c[1]}
-                        r={label.c[2]}
+                        cx={label.cx}
+                        cy={label.cy}
+                        r={label.r}
                     ></circle>
                     <text
                         class="scl"
-                        x={label.t[0]}
-                        y={label.t[1]}
-                        font-size={label.t[2]}
+                        x={label.cx}
+                        y={label.cy}
+                        font-size={label.font}
+                        text-anchor="middle"
+                        dominant-baseline="central"
                     >
-                        {label.t[3]}
+                        {label.text}
                     </text>
                 </g>
             ))}
@@ -416,7 +449,8 @@ const JogSvg = ({
                         onmouseover={
                             bar.deco
                                 ? undefined
-                                : (e) => onHoverJog(bar.label || "")
+                                : (e) =>
+                                      onHoverJog(bar.label ? bar.label.id : "")
                         }
                         onmousedown={
                             bar.deco ? undefined : (e) => onMouseDown(bar.id)
@@ -424,14 +458,18 @@ const JogSvg = ({
                         onmouseout={
                             bar.deco
                                 ? undefined
-                                : (e) => onOutJog(bar.label || "", bar.id)
+                                : (e) =>
+                                      onOutJog(
+                                          bar.label ? bar.label.id : "",
+                                          bar.id
+                                      )
                         }
                     >
                         {bar.path ? (
-                            <path class={bar.cls || "std"} d={bar.path}></path>
+                            <path class="std" d={bar.path}></path>
                         ) : (
                             <rect
-                                class={bar.cls || "std"}
+                                class="std"
                                 x={bar.rect[0]}
                                 y={bar.rect[1]}
                                 width={bar.rect[2]}
@@ -439,20 +477,22 @@ const JogSvg = ({
                             ></rect>
                         )}
                         {bar.label && (
-                            <g id={bar.label} style="opacity:0.2">
+                            <g id={bar.label.id} style="opacity:0.2">
                                 <circle
                                     class="scl"
-                                    cx={zLabels[bar.label].c[0]}
-                                    cy={zLabels[bar.label].c[1]}
-                                    r={zLabels[bar.label].c[2]}
+                                    cx={bar.label.cx}
+                                    cy={bar.label.cy}
+                                    r={bar.label.r}
                                 ></circle>
                                 <text
                                     class="scl"
-                                    x={zLabels[bar.label].t[0]}
-                                    y={zLabels[bar.label].t[1]}
-                                    font-size={zLabels[bar.label].t[2]}
+                                    x={bar.label.cx}
+                                    y={bar.label.cy}
+                                    font-size={bar.label.font}
+                                    text-anchor="middle"
+                                    dominant-baseline="central"
                                 >
-                                    {zLabels[bar.label].t[3]}
+                                    {bar.label.text}
                                 </text>
                             </g>
                         )}

@@ -90,7 +90,7 @@
                 "id": "probepostcommand",
                 "type": "text",
                 "label": "CN95",
-                "value": "G10 L20 P0 #selected_axis##probe_thickness#",
+                "value": "G10 L20 P0 #selected_axis##probe_thickness#;G91;G0 #selected_axis##probe_retract_dir#;G90",
                 "help": "S97",
                 "depend": [{ "id": "showprobepanel", "value": true }]
             }

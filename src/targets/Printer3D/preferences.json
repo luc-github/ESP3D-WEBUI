@@ -70,6 +70,8 @@
                     },
                     {
                         "id": "extruderpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "value": "190;220;230",
@@ -108,6 +110,8 @@
                     },
                     {
                         "id": "bedpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "value": "50;90;110",
@@ -145,6 +149,8 @@
                     },
                     {
                         "id": "chamberpreheat",
+                        "separator": ";",
+                        "min": "0",
                         "type": "text",
                         "label": "P104",
                         "append": "P72",
@@ -272,6 +278,8 @@
             },
             {
                 "id": "extruderdistance",
+                "separator": ";",
+                "min": "0.001",
                 "type": "text",
                 "label": "P55",
                 "value": "5;10;100",
@@ -284,6 +292,8 @@
         "files": [
             {
                 "id": "filesfilter",
+                "separator": ";",
+                "min_count": 0,
                 "type": "text",
                 "label": "S96",
                 "value": "g;G;gco;GCO;gcode;GCODE",
@@ -694,6 +704,32 @@
                 "label": "P13",
                 "value": "M84",
                 "depend": [{ "id": "showjogpanel", "value": true }]
+            },
+            {
+                "id": "jogdistances",
+                "separator": ";",
+                "min_count": 4,
+                "max_count": 4,
+                "min": "0.001",
+                "append": "P16",
+                "help": "S97",
+                "type": "text",
+                "label": "P125",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "value": "100;10;1;0.1"
+            },
+            {
+                "id": "jogdistancesz",
+                "separator": ";",
+                "min_count": 4,
+                "max_count": 4,
+                "min": "0.001",
+                "append": "P16",
+                "help": "S97",
+                "type": "text",
+                "label": "P126",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "value": "10;1;0.1;0.01"
             }
      ,
             {
@@ -772,24 +808,24 @@
                         "key": "M"
                     },
                     {
-                        "id": "move_100",
-                        "name": "move_100",
-                        "key": "1"
+                        "id": "btndistSel+",
+                        "name": "btndistSel+",
+                        "key": "+"
                     },
                     {
-                        "id": "move_10",
-                        "name": "move_10",
-                        "key": "2"
+                        "id": "btndistSel-",
+                        "name": "btndistSel-",
+                        "key": "-"
                     },
                     {
-                        "id": "move_1",
-                        "name": "move_1",
-                        "key": "3"
+                        "id": "btndistSelZ+",
+                        "name": "btndistSelZ+",
+                        "key": "Alt++"
                     },
                     {
-                        "id": "move_0_1",
-                        "name": "move_0_1",
-                        "key": "4"
+                        "id": "btndistSelZ-",
+                        "name": "btndistSelZ-",
+                        "key": "Alt+-"
                     },
                     {
                         "id": "btnEStop",
@@ -828,6 +864,7 @@
                 "value": [
                     {
                         "id": "fanpresets",
+                        "separator": ";",
                         "type": "text",
                         "label": "P104",
                         "value": "0;20;50;75;100",
@@ -861,6 +898,7 @@
                 "value": [
                     {
                         "id": "speedpresets",
+                        "separator": ";",
                         "type": "text",
                         "label": "P104",
                         "value": "20;50;75;100;125;150;175;200;250;300",
@@ -893,6 +931,7 @@
                 "value": [
                     {
                         "id": "flowratepresets",
+                        "separator": ";",
                         "type": "text",
                         "label": "P104",
                         "value": "20;50;75;100;125;150;175;200;250;300",

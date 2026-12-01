@@ -85,5 +85,12 @@
     "P15": "Quick Stop",
     "P65": "Move X to",
     "P66": "Move Y to",
-    "P75": "Move Z to"
+    "P75": "Move Z to",
+    "CN130": "XY jogging distances",
+    "CN131": "Z and extra axes jogging distances",
+    "btndistSelZ+": "Next Z jog distance",
+    "btndistSelZ-": "Previous Z jog distance",
+    "CN132": "Extra axes jogging distances (degrees for A, B, C)",
+    "btndistSelA+": "Next extra axis jog distance",
+    "btndistSelA-": "Previous extra axis jog distance"
 }

@@ -68,6 +68,8 @@
         "files": [
             {
                 "id": "filesfilter",
+                "separator": ";",
+                "min_count": 0,
                 "type": "text",
                 "label": "S96",
                 "value": "g;G;gco;GCO;gcode;GCODE;nc;txt",
@@ -90,6 +92,34 @@
             }
         ],
         "jog": [
+            {
+                "id": "jogdistances",
+                "separator": ";",
+                "help": "S97",
+                "type": "text",
+                "label": "CN130",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "value": "mm;100;50;10;1;0.1;in;1;0.5;0.1;0.01;0.001"
+            },
+            {
+                "id": "jogdistancesz",
+                "separator": ";",
+                "help": "S97",
+                "type": "text",
+                "label": "CN131",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "value": "mm;10;1;0.1;0.01;in;0.5;0.1;0.01;0.001"
+            },
+            {
+                "id": "jogdistancesabc",
+                "separator": ";",
+                "min": "0.001",
+                "help": "S97",
+                "type": "text",
+                "label": "CN132",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "value": "90;45;10;1;0.1"
+            },
             {
                 "id": "keymap",
                 "sorted": false,
@@ -209,6 +239,26 @@
                         "id": "btndistSel-",
                         "name": "btndistSel-",
                         "key": "-"
+                    },
+                    {
+                        "id": "btndistSelZ+",
+                        "name": "btndistSelZ+",
+                        "key": "Alt++"
+                    },
+                    {
+                        "id": "btndistSelZ-",
+                        "name": "btndistSelZ-",
+                        "key": "Alt+-"
+                    },
+                    {
+                        "id": "btndistSelA+",
+                        "name": "btndistSelA+",
+                        "key": "Alt+*"
+                    },
+                    {
+                        "id": "btndistSelA-",
+                        "name": "btndistSelA-",
+                        "key": "Alt+/"
                     },
                     {
                         "id": "btnStop",

@@ -26,6 +26,7 @@ import {
     PauseCircle,
     ChevronLeft,
     ChevronRight,
+    HelpCircle,
 } from "preact-feather"
 import { useUiContext, useDatasContext, useUiContextFn } from "../../contexts"
 import { useTargetContext, variablesList } from "../../targets"
@@ -33,13 +34,14 @@ import { useHttpQueue } from "../../hooks"
 import { espHttpURL, replaceVariables } from "../Helpers"
 import { ButtonImg } from "../Controls"
 import { Menu as PanelMenu, PanelShell } from "./"
+import { showModal } from "../Modal"
 
 /*
  * Local const
  *
  */
 const TerminalPanel = () => {
-    const { panels, uisettings } = useUiContext()
+    const { panels, uisettings, modals } = useUiContext()
     const { terminal } = useDatasContext()
     const { processData } = useTargetContext()
     const { createNewRequest } = useHttpQueue()
@@ -183,6 +185,81 @@ const TerminalPanel = () => {
         scrollToBottom()
     }
 
+    //insert a variable name at the cursor of the command line
+    const insertVariable = (name) => {
+        const input = inputRef.current
+        if (!input) return
+        const start =
+            input.selectionStart != null ? input.selectionStart : input.value.length
+        const end =
+            input.selectionEnd != null ? input.selectionEnd : input.value.length
+        input.value = input.value.slice(0, start) + name + input.value.slice(end)
+        terminal.input.current = input.value
+        input.focus()
+        input.setSelectionRange(start + name.length, start + name.length)
+    }
+
+    //reminder of the commands variables with their current value
+    const showVariables = () => {
+        useUiContextFn.haptic()
+        const modalId = "variablesList"
+        const list = variablesList.commands || []
+        const printableValue = (variable) =>
+            variable.notprintable
+                ? "0x" +
+                  String(variable.value)
+                      .charCodeAt(0)
+                      .toString(16)
+                      .toUpperCase()
+                : String(variable.value)
+        showModal({
+            modals,
+            title: T("S279"),
+            icon: <HelpCircle />,
+            id: modalId,
+            button1: { text: T("S24") },
+            content: (
+                <Fragment>
+                    <div class="text-small text-gray">{T("S280")}</div>
+                    <div style="max-height:60vh;overflow-y:auto">
+                        <table class="table table-striped table-hover">
+                            <tbody>
+                                {list.map((variable) => (
+                                    <tr>
+                                        <td>
+                                            <a
+                                                class="c-hand"
+                                                onclick={() => {
+                                                    modals.removeModal(
+                                                        modals.getModalIndex(
+                                                            modalId
+                                                        )
+                                                    )
+                                                    insertVariable(variable.name)
+                                                }}
+                                            >
+                                                {variable.name}
+                                            </a>
+                                        </td>
+                                        <td
+                                            class={
+                                                variable.notprintable
+                                                    ? "text-gray"
+                                                    : null
+                                            }
+                                        >
+                                            {printableValue(variable)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </Fragment>
+            ),
+        })
+    }
+
     const menu = [
         {
             label: T("S76"),
@@ -215,6 +292,20 @@ const TerminalPanel = () => {
             onClick: toggleAutoScroll,
         },
         { divider: true },
+        //no variables reminder when the target has no variables
+        ...((variablesList.commands || []).length > 0
+            ? [
+                  {
+                      label: T("S279"),
+                      onClick: showVariables,
+                      icon: (
+                          <span class="feather-icon-container">
+                              <HelpCircle size="0.8rem" />
+                          </span>
+                      ),
+                  },
+              ]
+            : []),
         {
             label: T("S79"),
             onClick: (e) => {

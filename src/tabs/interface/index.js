@@ -34,6 +34,7 @@ import {
     reindexList,
     settingsStatus,
     syncPanelsOrder,
+    isValidListValue,
 } from "../../components/Helpers"
 import { T } from "../../components/Translations"
 import { RefreshCcw, Save, ExternalLink, Flag, Download, Search } from "preact-feather"
@@ -151,32 +152,40 @@ const generateValidationGlobal = (
                 fieldData.value === null || fieldData.value === undefined
                     ? ""
                     : String(fieldData.value)
-            if (fieldData.regexpattern) {
-                const regex = new RegExp(fieldData.regexpattern)
-                if (!regex.test(valueStr)) {
+            if (fieldData.separator) {
+                //list of values: min/max apply to each entry, not to the length
+                if (!isValidListValue(fieldData, valueStr)) {
                     validation.valid = false
                     console.log("Error")
                 }
-            }
-            if (typeof fieldData.min != undefined) {
-                if (valueStr.trim().length < fieldData.min) {
-                    validation.valid = false
-                    console.log("Error")
-                } else if (typeof fieldData.minSecondary != undefined) {
-                    if (
-                        valueStr.trim().length < fieldData.minSecondary &&
-                        valueStr.trim().length > fieldData.min
-                    ) {
+            } else {
+                if (fieldData.regexpattern) {
+                    const regex = new RegExp(fieldData.regexpattern)
+                    if (!regex.test(valueStr)) {
                         validation.valid = false
                         console.log("Error")
                     }
                 }
-            }
+                if (typeof fieldData.min != undefined) {
+                    if (valueStr.trim().length < fieldData.min) {
+                        validation.valid = false
+                        console.log("Error")
+                    } else if (typeof fieldData.minSecondary != undefined) {
+                        if (
+                            valueStr.trim().length < fieldData.minSecondary &&
+                            valueStr.trim().length > fieldData.min
+                        ) {
+                            validation.valid = false
+                            console.log("Error")
+                        }
+                    }
+                }
 
-            if (fieldData.max) {
-                if (valueStr.trim().length > fieldData.max) {
-                    validation.valid = false
-                    console.log("Error")
+                if (fieldData.max) {
+                    if (valueStr.trim().length > fieldData.max) {
+                        validation.valid = false
+                        console.log("Error")
+                    }
                 }
             }
         } else if (fieldData.type == "number") {

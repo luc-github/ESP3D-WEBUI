@@ -249,5 +249,12 @@
     "error:82": "Stack overflow while executing flow statement.",
     "error:83": "Out of memory while executing flow statement.",
     "error:84": "Could not open file.",
-    "error:253": "User defined error occured."
+    "error:253": "User defined error occured.",
+    "CN130": "XY jogging distances",
+    "CN131": "Z and extra axes jogging distances",
+    "btndistSelZ+": "Next Z jog distance",
+    "btndistSelZ-": "Previous Z jog distance",
+    "CN132": "Extra axes jogging distances (degrees for A, B, C)",
+    "btndistSelA+": "Next extra axis jog distance",
+    "btndistSelA-": "Previous extra axis jog distance"
 }

@@ -57,6 +57,7 @@ import { buildFontFaceCSS } from "./settings/fonts"
 import { syncPanelsOrder, applyPanelsOrder } from "./settings/panelsOrder"
 import { VERBOSE_TYPE_OPTIONS, fieldMeta } from "./settings/listKinds"
 import { machineSettingValidation } from "./settings/machineValidation"
+import { isValidListValue, listCountHint } from "./settings/listValue"
 
 export {
     clone,
@@ -69,6 +70,8 @@ export {
     VERBOSE_TYPE_OPTIONS,
     fieldMeta,
     machineSettingValidation,
+    isValidListValue,
+    listCountHint,
     beautifyJSONString,
     capitalize,
     replaceVariables,

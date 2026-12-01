@@ -27,6 +27,7 @@ const FormGroup = ({
     id,
     forctrl,
     type,
+    labelTooltip,
 }) => {
     const getValidationClass = (validation) => {
         if (validation !== null && validation.valid == true) {
@@ -53,8 +54,11 @@ const FormGroup = ({
                                     ? "d-none"
                                     : `form-label ${
                                           forctrl ? "text-primary" : "text-dark"
-                                      } ${inline ? "column col-auto" : ""}`
+                                      } ${inline ? "column col-auto" : ""}${
+                                          labelTooltip ? " tooltip" : ""
+                                      }`
                             }
+                            data-tooltip={labelTooltip}
                             htmlFor={forctrl ? forctrl : id}
                         >
                             {label}

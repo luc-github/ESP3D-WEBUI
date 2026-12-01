@@ -30,6 +30,7 @@ import { useUiContext, useUiContextFn } from "../../contexts"
 import { T } from "../Translations"
 import { Button, ButtonImg } from "../Controls"
 import { PanelShell } from "./"
+import { JogDistanceSelector, parseJogDistances } from "./JogDistanceSelector"
 import { useEffect, useState, useRef } from "preact/hooks"
 import { showModal } from "../Modal"
 import {
@@ -39,33 +40,21 @@ import {
 } from "../../targets"
 
 let currentFeedRate = []
-let currentJogDistance = 100
+//current jog distance per group: xy for X/Y, z for Z, abc for extra axes
+const currentJogDistance = { xy: 100, z: 10, abc: 10 }
 let currentAxis = "-1"
 
 const feedList = ["XY", "Z", "A", "B", "C", "U", "V", "W"]
-const mainAxisLettersList = ["X", "Y", "Z"]
 const selectableAxisLettersList = ["A", "B", "C", "U", "V", "W"]
 
-//Parse the jog distances preference
-//format: mm;v1;v2;...;in;v1;v2;...
-//entries without unit tag are mm (backward compatibility)
-const parseJogDistances = (prefValue) => {
-    const lists = { mm: [], in: [] }
-    let current = "mm"
-    String(prefValue || "")
-        .split(";")
-        .forEach((token) => {
-            const value = token.trim()
-            if (value == "mm" || value == "in") {
-                current = value
-            } else if (value.length > 0 && !isNaN(parseFloat(value))) {
-                lists[current].push(parseFloat(value))
-            }
-        })
-    if (lists.mm.length == 0) lists.mm = [100, 50, 10, 1, 0.1]
-    if (lists.in.length == 0) lists.in = [1, 0.5, 0.1, 0.01, 0.001]
-    return lists
+//defaults used when a preference unit list is empty
+const defaultJogDistances = {
+    xy: { mm: [100, 50, 10, 1, 0.1], in: [1, 0.5, 0.1, 0.01, 0.001] },
+    z: { mm: [10, 1, 0.1, 0.01], in: [0.5, 0.1, 0.01, 0.001] },
+    //extra axes list is not tied to mm/in: degrees for rotary A/B/C
+    abc: { mm: [90, 45, 10, 1, 0.1], in: [] },
 }
+const rotaryAxesList = ["A", "B", "C"]
 
 /*
  * Local const
@@ -150,11 +139,25 @@ const JogPanel = () => {
     const { positions, states, status } = useTargetContext()
     const workUnit =
         states && states.units && states.units.value == "G20" ? "in" : "mm"
-    const jogDistances = parseJogDistances(
-        useUiContextFn.getValue("jogdistances")
-    )[workUnit]
-    if (!jogDistances.includes(currentJogDistance))
-        currentJogDistance = jogDistances[0]
+    //jogdistances is the XY list (id kept for saved preferences)
+    const jogDistances = {
+        xy: parseJogDistances(
+            useUiContextFn.getValue("jogdistances"),
+            defaultJogDistances.xy
+        )[workUnit],
+        z: parseJogDistances(
+            useUiContextFn.getValue("jogdistancesz"),
+            defaultJogDistances.z
+        )[workUnit],
+        abc: parseJogDistances(
+            useUiContextFn.getValue("jogdistancesabc"),
+            defaultJogDistances.abc
+        ).mm,
+    }
+    Object.keys(jogDistances).forEach((group) => {
+        if (!jogDistances[group].includes(currentJogDistance[group]))
+            currentJogDistance[group] = jogDistances[group][0]
+    })
     const id = "jogPanel"
     console.log(id)
     function onChangeAxis(e) {
@@ -181,13 +184,6 @@ const JogPanel = () => {
                 },
             }
         )
-    }
-
-    //Click button defined by id
-    const clickBtn = (id) => {
-        if (document.getElementById(id)) {
-            document.getElementById(id).click()
-        }
     }
 
     //Send Home command
@@ -223,12 +219,12 @@ const JogPanel = () => {
     //Send jog command
     const sendJogCommand = (axis) => {
         let selected_axis
-        let feedrate =
-            axis.startsWith("X") || axis.startsWith("Y")
-                ? currentFeedRate["XY"]
-                : axis.startsWith("Z")
-                  ? currentFeedRate["Z"]
-                  : currentFeedRate[currentAxis]
+        const isXY = axis.startsWith("X") || axis.startsWith("Y")
+        let feedrate = isXY
+            ? currentFeedRate["XY"]
+            : axis.startsWith("Z")
+              ? currentFeedRate["Z"]
+              : currentFeedRate[currentAxis]
         if (axis.startsWith("Axis"))
             selected_axis = axis.replace("Axis", currentAxis)
         else selected_axis = axis
@@ -237,16 +233,24 @@ const JogPanel = () => {
             (workUnit == "in" ? "G20" : "G21") +
             " " +
             selected_axis +
-            currentJogDistance +
+            currentJogDistance[
+                isXY ? "xy" : axis.startsWith("Z") ? "z" : "abc"
+            ] +
             " F" +
             feedrate
         SendCommand(cmd)
     }
 
-    //click distance button
-    const onCheck = (e, distance) => {
+    //switch work unit and report unit together
+    const toggleUnit = (e) => {
+        useUiContextFn.haptic()
         e.target.blur()
-        currentJogDistance = distance
+        const newReportUnit = workUnit == "in" ? "0" : "1"
+        SendCommand(newReportUnit == "1" ? "G20" : "G21")
+        SendCommand("$13=" + newReportUnit)
+        useTargetContextFn.setReportUnit(newReportUnit)
+        //refresh the modal states display
+        SendCommand("$G")
     }
 
     //Set the current feedrate for axis
@@ -300,17 +304,9 @@ const JogPanel = () => {
             ),
         })
     }
-    //we could use an array of object {distance, prev, next}
-    //but for the 5 entries this works too
+    //select previous / next extra axis
     const selectorBtn = (type) => {
-        if (type == "+" || type == "-") {
-            let index = jogDistances.indexOf(currentJogDistance)
-            if (index == -1) index = 0
-            if (type == "+")
-                index = index <= 0 ? jogDistances.length - 1 : index - 1
-            else index = index >= jogDistances.length - 1 ? 0 : index + 1
-            clickBtn("move_" + String(jogDistances[index]).replace(".", "_"))
-        } else if (type == "prev" || type == "next") {
+        if (type == "prev" || type == "next") {
             {
                 const axisList = selectableAxisLettersList.reduce(
                     (acc, letter) => {
@@ -375,6 +371,81 @@ const JogPanel = () => {
             setCurrentSelectedAxis(currentAxis)
         }
     })
+    //Is a main axis reported by the machine and shown
+    const isAxisVisible = (letter) =>
+        (positions[letter.toLowerCase()] ||
+            positions["w" + letter.toLowerCase()]) &&
+        useUiContextFn.getValue("show" + letter.toLowerCase())
+
+    //Buttons column of a main axis
+    const axisColumn = (letter) => {
+        if (isAxisVisible(letter)) {
+            return (
+                <div class="m-1 jog-buttons-container">
+                    <Button
+                        m2
+                        tooltip
+                        data-tooltip={T("CN12")}
+                        id={"btn+" + letter}
+                        onclick={(e) => {
+                            useUiContextFn.haptic()
+                            e.target.blur()
+                            sendJogCommand(letter + "+")
+                        }}
+                    >
+                        +{letter}
+                    </Button>
+                    {useUiContextFn.getValue("homesingleaxis") && (
+                        <Button
+                            m2
+                            tooltip
+                            data-tooltip={T("CN10")}
+                            id={"btnH" + letter}
+                            onclick={(e) => {
+                                useUiContextFn.haptic()
+                                e.target.blur()
+                                sendHomeCommand(letter)
+                            }}
+                        >
+                            <Home size="1rem" />
+                            <span class="text-tiny">
+                                {letter.toLowerCase()}
+                            </span>
+                        </Button>
+                    )}
+
+                    <Button
+                        m2
+                        tooltip
+                        data-tooltip={T("CN19")}
+                        id={"btnZ" + letter}
+                        onclick={(e) => {
+                            useUiContextFn.haptic()
+                            e.target.blur()
+                            sendZeroCommand(letter)
+                        }}
+                    >
+                        &Oslash;
+                        <span class="text-tiny">{letter.toLowerCase()}</span>
+                    </Button>
+                    <Button
+                        m2
+                        tooltip
+                        data-tooltip={T("CN13")}
+                        id={"btn-" + letter}
+                        onclick={(e) => {
+                            useUiContextFn.haptic()
+                            e.target.blur()
+                            sendJogCommand(letter + "-")
+                        }}
+                    >
+                        -{letter}
+                    </Button>
+                </div>
+            )
+        }
+    }
+
     return (
         <PanelShell
             id={id}
@@ -438,160 +509,35 @@ const JogPanel = () => {
                 <PositionsControls />
                 <div class="m-1">
                     <div class="jog-buttons-main-container">
-                        {mainAxisLettersList.map((letter) => {
-                            if (
-                                (positions[letter.toLowerCase()] ||
-                                    positions["w" + letter.toLowerCase()]) &&
-                                useUiContextFn.getValue(
-                                    "show" + letter.toLowerCase()
-                                )
-                            ) {
-                                return (
-                                    <div class="m-1 jog-buttons-container">
-                                        <Button
-                                            m2
-                                            tooltip
-                                            data-tooltip={T("CN12")}
-                                            id={"btn+" + letter}
-                                            onclick={(e) => {
-                                                useUiContextFn.haptic()
-                                                e.target.blur()
-                                                sendJogCommand(letter + "+")
-                                            }}
-                                        >
-                                            +{letter}
-                                        </Button>
-                                        {useUiContextFn.getValue(
-                                            "homesingleaxis"
-                                        ) && (
-                                            <Button
-                                                m2
-                                                tooltip
-                                                data-tooltip={T("CN10")}
-                                                id={"btnH" + letter}
-                                                onclick={(e) => {
-                                                    useUiContextFn.haptic()
-                                                    e.target.blur()
-                                                    sendHomeCommand(letter)
-                                                }}
-                                            >
-                                                <Home size="1rem" />
-                                                <span class="text-tiny">
-                                                    {letter.toLowerCase()}
-                                                </span>
-                                            </Button>
-                                        )}
-
-                                        <Button
-                                            m2
-                                            tooltip
-                                            data-tooltip={T("CN19")}
-                                            id={"btnZ" + letter}
-                                            onclick={(e) => {
-                                                useUiContextFn.haptic()
-                                                e.target.blur()
-                                                sendZeroCommand(letter)
-                                            }}
-                                        >
-                                            &Oslash;
-                                            <span class="text-tiny">
-                                                {letter.toLowerCase()}
-                                            </span>
-                                        </Button>
-                                        <Button
-                                            m2
-                                            tooltip
-                                            data-tooltip={T("CN13")}
-                                            id={"btn-" + letter}
-                                            onclick={(e) => {
-                                                useUiContextFn.haptic()
-                                                e.target.blur()
-                                                sendJogCommand(letter + "-")
-                                            }}
-                                        >
-                                            -{letter}
-                                        </Button>
-                                    </div>
-                                )
-                            }
-                        })}
-                        <div class="m-1 p-2 jog-buttons-container">
-                            <div class="btn-group jog-distance-selector-container">
-                                <center
-                                    class="jog-distance-selector-header tooltip tooltip-left"
-                                    data-tooltip={T("CN51")}
-                                    onclick={(e) => {
-                                        useUiContextFn.haptic()
-                                        e.target.blur()
-                                        //switch work unit and report unit together
-                                        const newReportUnit =
-                                            workUnit == "in" ? "0" : "1"
-                                        SendCommand(
-                                            newReportUnit == "1" ? "G20" : "G21"
-                                        )
-                                        SendCommand("$13=" + newReportUnit)
-                                        useTargetContextFn.setReportUnit(
-                                            newReportUnit
-                                        )
-                                        //refresh the modal states display
-                                        SendCommand("$G")
-                                    }}
-                                >
-                                    {workUnit}
-                                </center>
-                                <div
-                                    class="d-none"
-                                    id="btndistSel+"
-                                    onClick={() => {
-                                        selectorBtn("+")
-                                    }}
-                                />
-                                <div
-                                    class="d-none"
-                                    id="btndistSel-"
-                                    onClick={() => {
-                                        selectorBtn("-")
-                                    }}
-                                />
-                                {jogDistances.map((distance, index) => {
-                                    const radioId =
-                                        "move_" +
-                                        String(distance).replace(".", "_")
-                                    return (
-                                        <div
-                                            class="flatbtn tooltip tooltip-left"
-                                            data-tooltip={T("CN18")}
-                                        >
-                                            <input
-                                                type="radio"
-                                                id={radioId}
-                                                name="select_distance"
-                                                value={distance}
-                                                checked={
-                                                    currentJogDistance ==
-                                                    distance
-                                                }
-                                                onclick={(e) => {
-                                                    useUiContextFn.haptic()
-                                                    onCheck(e, distance)
-                                                }}
-                                            />
-                                            <label
-                                                class={
-                                                    index ==
-                                                    jogDistances.length - 1
-                                                        ? "last-button"
-                                                        : null
-                                                }
-                                                for={radioId}
-                                            >
-                                                {distance}
-                                            </label>
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        </div>
+                        {axisColumn("X")}
+                        {axisColumn("Y")}
+                        {(isAxisVisible("X") || isAxisVisible("Y")) && (
+                            <JogDistanceSelector
+                                group="xy"
+                                label="XY"
+                                unit={workUnit}
+                                distances={jogDistances.xy}
+                                getCurrent={() => currentJogDistance.xy}
+                                onSelect={(d) => (currentJogDistance.xy = d)}
+                                tooltip={T("CN130")}
+                                headerTooltip={T("CN51")}
+                                onHeaderClick={toggleUnit}
+                            />
+                        )}
+                        {axisColumn("Z")}
+                        {isAxisVisible("Z") && (
+                            <JogDistanceSelector
+                                group="z"
+                                label="Z"
+                                unit={workUnit}
+                                distances={jogDistances.z}
+                                getCurrent={() => currentJogDistance.z}
+                                onSelect={(d) => (currentJogDistance.z = d)}
+                                tooltip={T("CN131")}
+                                headerTooltip={T("CN51")}
+                                onHeaderClick={toggleUnit}
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -648,6 +594,19 @@ const JogPanel = () => {
                                 })}
                             </select>
                         </div>
+                        <JogDistanceSelector
+                            compact
+                            group="abc"
+                            unit={
+                                rotaryAxesList.includes(currentSelectedAxis)
+                                    ? "°"
+                                    : workUnit
+                            }
+                            distances={jogDistances.abc}
+                            getCurrent={() => currentJogDistance.abc}
+                            onSelect={(d) => (currentJogDistance.abc = d)}
+                            tooltip={T("CN132")}
+                        />
                         <Button
                             m2
                             tooltip

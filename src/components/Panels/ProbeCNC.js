@@ -42,6 +42,18 @@ const proberetract = {}
 const probetype = {}
 const probeaxis = {}
 
+//#probe_retract_dir#: retract distance signed to move away from the
+//probed surface, G38.2/G38.3 probe toward negative so retract is positive
+const updateRetractVariable = () => {
+    if (proberetract.valid === false || proberetract.current === undefined)
+        return
+    const toward = probetype.current == "G38.2" || probetype.current == "G38.3"
+    variablesList.addCommand({
+        name: "#probe_retract_dir#",
+        value: (toward ? "" : "-") + proberetract.current,
+    })
+}
+
 const ProbeControls = () => {
     const { gcodeParameters, pinsStates } = useTargetContext()
     if (!useUiContextFn.getValue("showprobepanel")) return null
@@ -286,6 +298,7 @@ const ProbePanel = () => {
                                 { label: "G38.5", value: "G38.5" },
                             ],
                             value: probetype,
+                            variableName: "#probe_type#",
                         },
                     ],
                 },
@@ -300,6 +313,7 @@ const ProbePanel = () => {
                             min: 1,
                             value: maxprobe,
                             append: distanceUnit,
+                            variableName: "#probe_max#",
                         },
                     ],
                 },
@@ -316,6 +330,7 @@ const ProbePanel = () => {
                                 .step,
                             value: proberetract,
                             append: distanceUnit,
+                            variableName: "#probe_retract#",
                         },
                     ],
                 },
@@ -331,6 +346,7 @@ const ProbePanel = () => {
                             append: feedrateUnit,
                             min: 1,
                             value: probefeedrate,
+                            variableName: "#probe_feedrate#",
                         },
                     ],
                 },
@@ -634,6 +650,16 @@ const ProbePanel = () => {
                                                         id={element.id}
                                                         type={element.type}
                                                         label={T(element.label)}
+                                                        labelTooltip={
+                                                            element.variableName
+                                                                ? T(
+                                                                      "S278"
+                                                                  ).replace(
+                                                                      "$",
+                                                                      element.variableName
+                                                                  )
+                                                                : null
+                                                        }
                                                         append={element.append}
                                                         options={filterOptions(
                                                             element.options
@@ -673,6 +699,7 @@ const ProbePanel = () => {
                                                                     }
                                                                 )
                                                             }
+                                                            updateRetractVariable()
                                                         }}
                                                         validation={validation}
                                                     />

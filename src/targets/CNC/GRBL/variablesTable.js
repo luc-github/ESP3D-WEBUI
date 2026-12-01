@@ -33,8 +33,13 @@ const variablesTable = [
     { name: "#prb_y#", value: 0 },
     { name: "#prb_z#", value: 0 },
     { name: "#laser_max#", value: 0 },
-    { name: "#selected_axis#", value: "X" },
+    { name: "#selected_axis#", value: "Z" },
     { name: "#probe_thickness#", value: 0 },
+    { name: "#probe_type#", value: "G38.2" },
+    { name: "#probe_max#", value: 0 },
+    { name: "#probe_retract#", value: 0 },
+    { name: "#probe_retract_dir#", value: 0 },
+    { name: "#probe_feedrate#", value: 0 },
 ]
 
 export default variablesTable
