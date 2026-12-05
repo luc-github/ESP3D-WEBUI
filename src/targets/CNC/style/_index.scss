@@ -54,6 +54,13 @@
     padding: 0 0.2rem;
 }
 
+//status panel lists (coordinate system, units): keep the label clear of
+//the select arrow, which otherwise covers its right part
+.states-buttons-container .form-select:not([multiple]):not([size]) {
+    padding-right: 1.6rem;
+    background-position: right 0.5rem center;
+}
+
 .status-buttons-container,
 .extra-ctrls-container {
     justify-content: space-around;

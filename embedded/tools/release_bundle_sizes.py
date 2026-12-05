@@ -13,7 +13,7 @@ embedded page layout (one level: dist/<target>/).
 Usage:
   python tools/release_bundle_sizes.py
   python tools/release_bundle_sizes.py --no-build
-  python tools/release_bundle_sizes.py --output docs/BUNDLE_SIZES.md
+  python tools/release_bundle_sizes.py --output docs/releases/BUNDLE_SIZES.md
 
 Copyright (c) 2025 Luc Lebosse. All rights reserved.
 """

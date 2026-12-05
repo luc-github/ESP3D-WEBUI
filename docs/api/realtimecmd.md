@@ -5,6 +5,9 @@ This list reflects realtime commands used by the WebUI (`realCommandsTable.js` p
 ## grbl
 
 -   0x18 (ctrl-x) : Soft-Reset : #SOFTRESET#
+-   ? : Request a real-time report #STATUSREPORT#
+-   ~ : Cycle start / resume #CYCLESTART#
+-   ! : Feed hold #FEEDHOLD#
 -   0x84 : Safety Door #SAFETYDOOR#
 -   0x85 : Jog Cancel #JOGCANCEL#
 
@@ -135,3 +138,13 @@ Toggles and extras
 { name: "#T-PROBE#", value: "\xA4" },
 ];
 ```
+
+## How the WebUI sends them
+
+-   Send a real time command on its own, for example `#JOGCANCEL#` alone in the terminal or in a macro line. The WebUI replaces the variable with its byte and sends it through `/command?cmd=`. ESP3D sends it to the controller at once, without a line ending.
+-   A byte from 0x80 is URL-encoded as UTF-8: `0x85` travels as `%C2%85`. ESP3D drops the `0xC2` and the controller receives the single byte `0x85`. ESP3D versions after 3.1.3 do this; 3.1.3 and older also forward the `0xC2` byte.
+-   Inside a longer line (`G0 X10 #FEEDHOLD#`), the variable is part of that line: ESP3D does not handle it as a real time command.
+
+### grblHAL MPG mode
+
+When an MPG pendant has control (`MPG:1` in the status report), grblHAL turns off reception on the ESP3D port: every command sent by the WebUI is lost, real time commands included (feed hold, reset, overrides), and nothing is replayed after `MPG:0`. Only ESP3D commands (`[ESP...]`) still work, because ESP3D handles them itself. The WebUI shows an `MPG` badge in the status panel and an error toast for each lost command; the command is still sent. `0x8B` (#MPG-ENABLE-TOGGLE#) is only read on the MPG port, so the WebUI cannot switch MPG mode on or off.

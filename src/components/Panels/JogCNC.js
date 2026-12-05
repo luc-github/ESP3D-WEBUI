@@ -55,13 +55,33 @@ const defaultJogDistances = {
     abc: { mm: [90, 45, 10, 1, 0.1], in: [] },
 }
 const rotaryAxesList = ["A", "B", "C"]
+//rotary axis = degrees, whatever G20/G21 and the report unit. The target
+//may decide (grblHAL: $376 bits); default: by the letter A B C
+const isRotary = (letter) =>
+    useTargetContextFn.isRotaryAxis
+        ? useTargetContextFn.isRotaryAxis(letter)
+        : rotaryAxesList.includes((letter || "").toUpperCase())
 
 /*
  * Local const
  *
  */
+//positions shown in the jog panel: "both", "wpos" or "mpos".
+//The setting "jogpositions" sets it at load; a change from the panel
+//menu is kept for the session only (lost on reload)
+const jogPositionsSession = { value: null }
+const jogPositionsModes = [
+    { value: "both", label: "CN138" },
+    { value: "wpos", label: "CN139" },
+    { value: "mpos", label: "CN140" },
+]
+const getJogPositionsMode = () =>
+    jogPositionsSession.value ||
+    useUiContextFn.getValue("jogpositions") ||
+    "both"
+
 //A separate control to avoid the full panel to be updated when the positions are updated
-const PositionsControls = () => {
+const PositionsControls = ({ mode = "both" }) => {
     const { positions, reportUnit } = useTargetContext()
     const unit = reportUnit == "1" ? "in" : "mm"
     const posLines = [
@@ -85,10 +105,22 @@ const PositionsControls = () => {
                                             "undefined") &&
                                     useUiContextFn.getValue("show" + letter)
                                 ) {
+                                    const hasM =
+                                        typeof positions[letter] != "undefined"
+                                    const hasW =
+                                        typeof positions["w" + letter] !=
+                                        "undefined"
+                                    let showM = hasM && mode != "wpos"
+                                    let showW = hasW && mode != "mpos"
+                                    //the chosen one is not available (e.g. no
+                                    //WCO yet): show the other one, never empty
+                                    if (!showM && !showW) {
+                                        showM = hasM
+                                        showW = hasW
+                                    }
                                     return (
                                         <div class="jog-position-ctrl">
-                                            {typeof positions[letter] !=
-                                                "undefined" && (
+                                            {showM && (
                                                 <Fragment>
                                                     <div class="jog-position-sub-header">
                                                         MPos{" "}
@@ -97,13 +129,14 @@ const PositionsControls = () => {
                                                     <div class="m-1 jog-position-value">
                                                         {positions[letter]}
                                                         <span class="text-tiny m-1">
-                                                            {unit}
+                                                            {isRotary(letter)
+                                                                ? "°"
+                                                                : unit}
                                                         </span>
                                                     </div>
                                                 </Fragment>
                                             )}
-                                            {typeof positions["w" + letter] !=
-                                                "undefined" && (
+                                            {showW && (
                                                 <Fragment>
                                                     <div class="jog-position-sub-header">
                                                         WPos{" "}
@@ -116,7 +149,9 @@ const PositionsControls = () => {
                                                             ]
                                                         }
                                                         <span class="text-tiny m-1">
-                                                            {unit}
+                                                            {isRotary(letter)
+                                                                ? "°"
+                                                                : unit}
                                                         </span>
                                                     </div>
                                                 </Fragment>
@@ -136,6 +171,8 @@ const JogPanel = () => {
     const { modals, toasts, panels } = useUiContext()
     const { createNewRequest } = useHttpFn
     const [currentSelectedAxis, setCurrentSelectedAxis] = useState(currentAxis)
+    //session choice of the positions shown (see jogPositionsSession)
+    const [positionsMode, setPositionsMode] = useState(getJogPositionsMode())
     const { positions, states, status } = useTargetContext()
     const workUnit =
         states && states.units && states.units.value == "G20" ? "in" : "mm"
@@ -230,7 +267,16 @@ const JogPanel = () => {
         else selected_axis = axis
         let cmd =
             "$J=G91 " +
-            (workUnit == "in" ? "G20" : "G21") +
+            //a rotary axis is in degrees, but F is x25.4 in G20 for every
+            //move: G21 keeps F in °/min, unless the target says otherwise
+            //(grblHAL $701 bit 1). The unit word of a $J line is not modal
+            (isRotary(selected_axis[0])
+                ? useTargetContextFn.rotaryJogUnitWord
+                    ? useTargetContextFn.rotaryJogUnitWord(workUnit)
+                    : "G21"
+                : workUnit == "in"
+                  ? "G20"
+                  : "G21") +
             " " +
             selected_axis +
             currentJogDistance[
@@ -501,12 +547,36 @@ const JogPanel = () => {
                                     </li>
                                 )
                         })}
+                        {/* positions shown: session choice, the setting
+                            "jogpositions" is the value at load */}
+                        <li class="divider" />
+                        {jogPositionsModes.map((m) => (
+                            <li class="menu-item">
+                                <div
+                                    class="menu-entry"
+                                    onclick={(e) => {
+                                        useUiContextFn.haptic()
+                                        jogPositionsSession.value = m.value
+                                        setPositionsMode(m.value)
+                                    }}
+                                >
+                                    <div class="menu-panel-item">
+                                        <span class="text-menu-item">
+                                            {positionsMode == m.value
+                                                ? "✓ "
+                                                : " "}
+                                            {T(m.label)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </li>
+                        ))}
                     </ul>
                 </div>
             }
         >
             <div class="m-1 jog-container">
-                <PositionsControls />
+                <PositionsControls mode={positionsMode} />
                 <div class="m-1">
                     <div class="jog-buttons-main-container">
                         {axisColumn("X")}
@@ -598,9 +668,7 @@ const JogPanel = () => {
                             compact
                             group="abc"
                             unit={
-                                rotaryAxesList.includes(currentSelectedAxis)
-                                    ? "°"
-                                    : workUnit
+                                isRotary(currentSelectedAxis) ? "°" : workUnit
                             }
                             distances={jogDistances.abc}
                             getCurrent={() => currentJogDistance.abc}

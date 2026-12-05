@@ -16,7 +16,7 @@ ProbeCNC.js - ESP3D WebUI component file
 */
 
 import { Fragment, h } from "preact"
-import { useState, useRef } from "preact/hooks"
+import { useState, useRef, useEffect } from "preact/hooks"
 import { T } from "../Translations"
 import { Underline } from "preact-feather"
 import {
@@ -24,7 +24,12 @@ import {
     useUiContextFn,
     useSettingsContext,
 } from "../../contexts"
-import { useTargetContext, variablesList } from "../../targets"
+import {
+    useTargetContext,
+    useTargetContextFn,
+    variablesList,
+    eventsList,
+} from "../../targets"
 import { ButtonImg, Field } from "../Controls"
 import { PanelShell } from "./"
 import { useHttpFn } from "../../hooks"
@@ -99,12 +104,54 @@ const ProbeControls = () => {
     )
 }
 
+//modal states to put back after a probe sequence (see the probe button):
+//G90 (the sequence runs in G91) and G20 after a rotary probe sent in G21.
+//A probe failure (ALARM:4/5) is not a reset: G91 / G21 stay modal and the
+//G90 / G20 of the sequence are refused, so they are sent again once the
+//alarm is cleared ($X). `states`: modal states shown at launch, only a
+//newer [GC:] can confirm the restore
+const pendingRestore = { commands: [], states: null }
+//a reset re-initialises the parser (G90 G21, then $N0/$N1): the user asked
+//for the machine default, so the pending restore is dropped, not sent
+const onResetProbe = () => {
+    pendingRestore.commands = []
+}
+
 const ProbePanel = () => {
     const { toasts } = useUiContext()
     const { interfaceSettings, connectionSettings } = useSettingsContext()
     const { status, states, pinsStates } = useTargetContext()
     const { createNewRequest } = useHttpFn
     const id = "ProbePanel"
+    const lastState = useRef(status.state)
+    useEffect(() => {
+        eventsList.on("reset", onResetProbe)
+        return () => eventsList.off("reset", onResetProbe)
+    }, [])
+    useEffect(() => {
+        const previous = lastState.current
+        lastState.current = status.state
+        const restore = pendingRestore.commands
+        if (restore.length == 0 || status.state == "Alarm") return
+        if (previous == "Alarm") {
+            //alarm cleared ($X): G90 / G20 were refused, send them now
+            pendingRestore.commands = []
+            restore.forEach((cmd) => sendCommand(cmd))
+            sendCommand("$G")
+        } else if (
+            states !== pendingRestore.states &&
+            states &&
+            restore.every(
+                (cmd) =>
+                    (states.distance_mode &&
+                        states.distance_mode.value == cmd) ||
+                    (states.units && states.units.value == cmd)
+            )
+        ) {
+            //a new [GC:] (final $G of the sequence) shows them: done
+            pendingRestore.commands = []
+        }
+    }, [status.state, states])
     const workUnit =
         states && states.units && states.units.value == "G20" ? "in" : "mm"
     const unitWord =
@@ -410,10 +457,24 @@ const ProbePanel = () => {
                                         ? "-"
                                         : ""
                                 const feed = parseFloat(probefeedrate.current)
+                                //rotary axis: degrees, but F is x25.4 in G20
+                                //for every move, probe included: probe in G21
+                                //(F in °/min) and put G20 back at the end, as
+                                //the unit word of these lines is modal
+                                const axisLetter = (
+                                    probeaxis.current || ""
+                                ).toUpperCase()
+                                const rotary = useTargetContextFn.isRotaryAxis
+                                    ? useTargetContextFn.isRotaryAxis(
+                                          axisLetter
+                                      )
+                                    : ["A", "B", "C"].includes(axisLetter)
+                                const restoreG20 = rotary && unitWord == "G20"
                                 const commands = ["G91"]
                                 //send the unit word only if the work unit is known
                                 //to avoid flipping an unknown machine state
-                                if (unitWord) commands.push(unitWord)
+                                if (restoreG20) commands.push("G21")
+                                else if (unitWord) commands.push(unitWord)
                                 //fast seek
                                 commands.push(
                                     probetype.current +
@@ -443,7 +504,24 @@ const ProbePanel = () => {
                                         " F" +
                                         feed / 2
                                 )
-                                commands.push("G90")
+                                //distance mode shown before the probe: put
+                                //it back (a user in G91 stays in G91);
+                                //unknown -> G90, as the sequence itself
+                                //switched to G91
+                                const restore = [
+                                    states &&
+                                    states.distance_mode &&
+                                    states.distance_mode.value == "G91"
+                                        ? "G91"
+                                        : "G90",
+                                ]
+                                if (restoreG20) restore.push("G20")
+                                commands.push(...restore)
+                                //check the modal states: refused if the
+                                //probe failed (Alarm), sent again after $X
+                                commands.push("$G")
+                                pendingRestore.commands = restore
+                                pendingRestore.states = states
                                 commands.push(
                                     ...useUiContextFn
                                         .getValue("probepostcommand")

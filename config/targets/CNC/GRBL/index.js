@@ -21,6 +21,9 @@ const chalk = require("chalk")
 const wscolor = chalk.cyan
 const expresscolor = chalk.green
 const commandcolor = chalk.white
+const { axesLetters, zeroPosition, padValues } = require("../axes")
+//simulated axes: dev option axes=3..6, grbl default XYZ
+const AXES = axesLetters("XYZ")
 const enableAuthentication = process.env.AUTH === "1"
 let lastconnection = Date.now()
 let logindone = false
@@ -30,7 +33,7 @@ let change = false
 
 // Position updated by $J= jog (simulated over time from feedrate), read by status "?"
 const state = {
-    position: { X: 0, Y: 0, Z: 0 },
+    position: zeroPosition(AXES),
 }
 // Active jog simulation: position interpolates from startPos toward startPos+delta over durationMs
 let jog = null
@@ -44,17 +47,11 @@ function parseAxis(url, axis) {
 function applyJogPosition() {
     if (!jog) return
     const elapsed = Date.now() - jog.startTime
-    if (elapsed >= jog.durationMs) {
-        state.position.X = jog.startPos.X + jog.delta.X
-        state.position.Y = jog.startPos.Y + jog.delta.Y
-        state.position.Z = jog.startPos.Z + jog.delta.Z
-        jog = null
-        return
-    }
-    const t = elapsed / jog.durationMs
-    state.position.X = jog.startPos.X + jog.delta.X * t
-    state.position.Y = jog.startPos.Y + jog.delta.Y * t
-    state.position.Z = jog.startPos.Z + jog.delta.Z * t
+    const t = Math.min(elapsed / jog.durationMs, 1)
+    AXES.forEach(
+        (l) => (state.position[l] = jog.startPos[l] + jog.delta[l] * t)
+    )
+    if (t >= 1) jog = null
 }
 
 function getLastconnection() {
@@ -102,11 +99,12 @@ const commandsQuery = (req, res, SendWS) => {
             jog = null
         }
         const rest = url.substring(url.indexOf("$J=") + 3)
-        const x = parseAxis(rest, "X") || 0
-        const y = parseAxis(rest, "Y") || 0
-        const z = parseAxis(rest, "Z") || 0
+        const delta = {}
+        AXES.forEach((l) => (delta[l] = parseAxis(rest, l) || 0))
         const F = parseAxis(rest, "F")
-        const distance = Math.sqrt(x * x + y * y + z * z)
+        const distance = Math.sqrt(
+            AXES.reduce((acc, l) => acc + delta[l] * delta[l], 0)
+        )
         if (distance < 1e-6) {
             SendWS("ok\n")
             res.send("")
@@ -116,8 +114,8 @@ const commandsQuery = (req, res, SendWS) => {
         const durationMs = (distance / feedrate) * 60 * 1000
         jog = {
             startTime: Date.now(),
-            startPos: { X: state.position.X, Y: state.position.Y, Z: state.position.Z },
-            delta: { X: x, Y: y, Z: z },
+            startPos: { ...state.position },
+            delta,
             durationMs,
         }
         SendWS("ok\n")
@@ -129,10 +127,9 @@ const commandsQuery = (req, res, SendWS) => {
     if (req.query.cmd && req.query.cmd == "?") {
         applyJogPosition()
         countStatus++
-        const { X, Y, Z } = state.position
-        const mpos = `${Number(X).toFixed(3)},${Number(Y).toFixed(3)},${Number(Z).toFixed(3)}`
+        const mpos = AXES.map((l) => Number(state.position[l]).toFixed(3)).join(",")
         if (countStatus == 1)
-            SendWS(`<Idle|MPos:${mpos}|FS:0,0|WCO:0.000,0.000,0.000>\n`)
+            SendWS(`<Idle|MPos:${mpos}|FS:0,0|WCO:${padValues("0.000", AXES)}>\n`)
         else if (countStatus == 2)
             SendWS(`<Idle|MPos:${mpos}|FS:0,0|Ov:100,100,100|Pn:XYZ>\n`)
         else
@@ -294,17 +291,17 @@ const commandsQuery = (req, res, SendWS) => {
 
     if (url.indexOf("$#") != -1) {
         SendWS(
-            "[G54:4.000,0.000,0.000]\n" +
-                "[G55:4.000,6.000,7.000]\n" +
-                "[G56:0.000,0.000,0.000]\n" +
-                "[G57:0.000,0.000,0.000]\n" +
-                "[G58:0.000,0.000,0.000]\n" +
-                "[G59:0.000,0.000,0.000]\n" +
-                "[G28:1.000,2.000,0.000]\n" +
-                "[G30:4.000,6.000,0.000]\n" +
-                "[G92:0.000,0.000,0.000]\n" +
+            `[G54:${padValues("4.000,0.000,0.000", AXES)}]\n` +
+                `[G55:${padValues("4.000,6.000,7.000", AXES)}]\n` +
+                `[G56:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G57:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G58:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G59:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G28:${padValues("1.000,2.000,0.000", AXES)}]\n` +
+                `[G30:${padValues("4.000,6.000,0.000", AXES)}]\n` +
+                `[G92:${padValues("0.000,0.000,0.000", AXES)}]\n` +
                 "[TLO:0.000]\n" +
-                "[PRB:0.000,0.000,0.000:1]\n"
+                `[PRB:${padValues("0.000,0.000,0.000", AXES)}:1]\n`
         )
         res.send("")
         return

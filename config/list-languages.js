@@ -53,7 +53,7 @@ packs.forEach((pack) => {
 const codes = Object.keys(codeToInfo).sort()
 
 // Output Markdown table
-const outPath = process.argv[2] || path.join(__dirname, "../docs/languages.md")
+const outPath = process.argv[2] || path.join(__dirname, "../docs/api/languages.md")
 
 const hasManifestInfo = codes.some((c) => codeToInfo[c].manifest)
 

@@ -27,7 +27,6 @@ import { ButtonImg, Field } from "../Controls"
 import { PanelShell } from "./"
 import { useHttpFn } from "../../hooks"
 import { espHttpURL, replaceVariables } from "../Helpers"
-import { processor } from "../../targets/CNC/grblHAL/processor"
 
 /*
  * Local const
@@ -45,7 +44,13 @@ const RECOVERY_TIMEOUT = 5000
 
 const ToolChangePanel = () => {
     const { toasts } = useUiContext()
-    const { status, states } = useTargetContext()
+    //toolChangeMode: $341 value read from the stream, undefined = unknown
+    const {
+        status,
+        states,
+        toolChangeMode: tcMode,
+        mpgMode,
+    } = useTargetContext()
     const { createNewRequest } = useHttpFn
     const id = "ToolChangePanel"
 
@@ -53,7 +58,6 @@ const ToolChangePanel = () => {
     //idle -> moving -> user -> (probing) -> completing
     //cancel/recovery: cancel-reset -> (cancel-alarm) -> cancel-check -> idle
     const [phase, setPhase] = useState("idle")
-    const [tcMode, setTcMode] = useState() //$341 value, undefined = unknown
     const flowTimer = useRef(null)
     const prevState = useRef()
     const statesAtCheck = useRef(null)
@@ -97,35 +101,21 @@ const ToolChangePanel = () => {
     }
     useEffect(() => () => clearFlowTimer(), [])
 
-    //read $341 (tool change mode) once at mount to gate the flow:
+    //refresh the modal states display on mount so active tool is resolved,
+    //and read $341 (tool change mode) to gate the flow:
     //4 = M6 ignored -> Start blocked, 0 and 3 -> no $TPW, 1 and 2 -> $TPW
-    const readToolChangeMode = () => {
-        const onFeedback = (feedback) => {
-            if (feedback.status == "ok" && feedback.content) {
-                const line = feedback.content.find((l) =>
-                    l.startsWith("$341=")
-                )
-                if (line) setTcMode(line.substring(5).trim())
-            }
-        }
-        if (
-            processor.startCatchResponse(
-                "CMD",
-                "eeprom",
-                onFeedback,
-                null,
-                null
-            )
-        ) {
-            sendCommand("$$")
-        }
-    }
-
-    //refresh the modal states display on mount so active tool is resolved
+    //the answer is caught from the stream by the target context, so the UI
+    //is not locked (the firmware may not answer, e.g. MPG pendant has control)
     useEffect(() => {
         sendCommand("$G")
-        readToolChangeMode()
+        sendCommand("$341")
     }, [])
+
+    //$341 was ignored while the MPG pendant had control: read it again
+    useEffect(() => {
+        if (mpgMode === false && typeof tcMode === "undefined")
+            sendCommand("$341")
+    }, [mpgMode])
 
     const failFlow = () => {
         clearFlowTimer()
@@ -296,12 +286,18 @@ const ToolChangePanel = () => {
         startCancelSequence()
     }
 
-    const isRecovering = phase == "cancel-reset" || phase == "cancel-alarm" || phase == "cancel-check"
+    const isRecovering =
+        phase == "cancel-reset" ||
+        phase == "cancel-alarm" ||
+        phase == "cancel-check"
     const showIdleSection = phase == "idle" && !isToolState && !isErrorState
     const canProbe =
         typeof tcMode === "undefined" || tcMode == "1" || tcMode == "2"
     const showFlowButtons =
-        isToolState && phase != "moving" && phase != "completing" && !isRecovering
+        isToolState &&
+        phase != "moving" &&
+        phase != "completing" &&
+        !isRecovering
 
     return (
         <PanelShell id={id} icon={<Tool />} title={T("CN109")}>
@@ -351,7 +347,9 @@ const ToolChangePanel = () => {
                                 label={T("CN109")}
                                 tooltip
                                 data-tooltip={T("CN109")}
-                                disabled={status.state != "Idle" || tcMode == "4"}
+                                disabled={
+                                    status.state != "Idle" || tcMode == "4"
+                                }
                                 onclick={onStart}
                             />
                         </div>

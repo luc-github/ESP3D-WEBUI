@@ -130,7 +130,7 @@ With `fs=none` / `host=sd` from Phase 2:
   static GETs with the `/sd` prefix, scanners against SD paths.
 - Validate `host=sd` with flash present: listing on flash, web content
   from SD.
-- Document results in `docs/hostpath_files_api.md` (mapping table is
+- Document results in `docs/architecture/hostpath_files_api.md` (mapping table is
   already there; fill the "Open point" about the exact HostPath form).
 
 ## Constraints
@@ -139,7 +139,7 @@ With `fs=none` / `host=sd` from Phase 2:
   muscle memory must keep working; the `release_bundle_sizes.py` and CI
   flows must not break.
 - **No npm on firmware side** → submodule for the embedded page.
-- **Fidelity to the firmware protocol**: `docs/hostpath_files_api.md` is
+- **Fidelity to the firmware protocol**: `docs/architecture/hostpath_files_api.md` is
   the reference (HostPath conventions, absolute upload paths, static GETs,
   400 when no flash FS). The mock must implement the documented behavior,
   not convenient approximations.

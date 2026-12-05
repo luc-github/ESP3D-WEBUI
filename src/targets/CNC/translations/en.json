@@ -256,5 +256,13 @@
     "btndistSelZ-": "Previous Z jog distance",
     "CN132": "Extra axes jogging distances (degrees for A, B, C)",
     "btndistSelA+": "Next extra axis jog distance",
-    "btndistSelA-": "Previous extra axis jog distance"
+    "btndistSelA-": "Previous extra axis jog distance",
+    "CN133": "MPG pendant has control",
+    "CN134": "MPG pendant released control",
+    "CN135": "MPG",
+    "CN136": "Ignored, the MPG pendant has control",
+    "CN137": "Positions shown",
+    "CN138": "WPos and MPos",
+    "CN139": "WPos only",
+    "CN140": "MPos only"
 }

@@ -105,10 +105,13 @@ const TargetContextProvider = ({ children }) => {
             //query report unit setting once connection is ready
             //use useHttpFn.createNewRequest at call time as it may not be initialised yet
             setTimeout(() => {
-                useHttpFn.createNewRequest(
-                    espHttpURL("command", { cmd: "$13" }),
-                    { method: "GET" },
-                    { onSuccess: () => {}, onFail: () => {} }
+                //report unit ($13) and work unit ([GC:] of $G)
+                ;["$13", "$G"].forEach((cmd) =>
+                    useHttpFn.createNewRequest(
+                        espHttpURL("command", { cmd }),
+                        { method: "GET" },
+                        { onSuccess: () => {}, onFail: () => {} }
+                    )
                 )
             }, 2000)
         }

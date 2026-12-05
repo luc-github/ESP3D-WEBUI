@@ -58,20 +58,23 @@ const variablesList = {
     modes: [...gcode_parser_modes],
 }
 const eventsList = {
-    evts: [],
+    evts: {},
+    //keep the function itself (not a copy: a JSON copy drops it), once
     on: (event, fn) => {
-        if (typeof eventsList.evts[event] === "undefined") {
-            eventsList.evts[event] = []
-        }
-        addObjectItem(eventsList.evts[event], "fn", { fn: fn })
+        if (!eventsList.evts[event]) eventsList.evts[event] = []
+        if (!eventsList.evts[event].includes(fn))
+            eventsList.evts[event].push(fn)
     },
     off: (event, fn) => {
-        removeObjectItem(variablesList.evts[event], "fn", fn)
+        if (eventsList.evts[event])
+            eventsList.evts[event] = eventsList.evts[event].filter(
+                (f) => f !== fn
+            )
     },
     emit: (event, data) => {
         if (eventsList.evts[event])
-            eventsList.evts[event].forEach((element) => {
-                if (typeof element.fn === "function") element.fn(data)
+            eventsList.evts[event].forEach((fn) => {
+                if (typeof fn === "function") fn(data)
             })
     },
 }

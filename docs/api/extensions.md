@@ -116,7 +116,7 @@ The sidecar JSON contains only the manifest object — no wrapper:
 
 The WebUI injects its CSS and active theme into the iframe automatically — no stylesheet link needed.
 
-A working example using a sidecar manifest and subdirectory layout is available in `docs/examples/esp3dext-helloworld/`.
+A working example using a sidecar manifest and subdirectory layout is available in `docs/api/examples/esp3dext-helloworld/`.
 
 ---
 

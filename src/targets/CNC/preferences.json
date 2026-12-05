@@ -223,6 +223,18 @@
         ],
         "jog": [
             {
+                "id": "jogpositions",
+                "type": "select",
+                "label": "CN137",
+                "value": "both",
+                "depend": [{ "id": "showjogpanel", "value": true }],
+                "options": [
+                    { "value": "both", "label": "CN138" },
+                    { "value": "wpos", "label": "CN139" },
+                    { "value": "mpos", "label": "CN140" }
+                ]
+            },
+            {
                 "id": "home",
                 "type": "group",
                 "label": "CN17",

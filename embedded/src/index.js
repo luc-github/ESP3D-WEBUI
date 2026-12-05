@@ -51,7 +51,7 @@ let hostpath = "/";
 //The file panel shows the real FS root "/" and uses absolute paths for
 //every operation. The host path (e.g. "/www" on grblHAL) is only where the
 //web resources live (index.html.gz, preferences.json, ...).
-//See docs/hostpath_files_api.md
+//See docs/architecture/hostpath_files_api.md
 function isHostPath(p) {
     const norm = (s) => (s || "/").replace(/\/+$/, "") || "/";
     return norm(p) == norm(hostpath);

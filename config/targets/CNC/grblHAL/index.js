@@ -21,6 +21,9 @@ const chalk = require("chalk")
 const wscolor = chalk.cyan
 const expresscolor = chalk.green
 const commandcolor = chalk.white
+const { axesLetters, zeroPosition, padValues, rotaryMask } = require("../axes")
+//simulated axes: dev option axes=3..6, grblHAL default XYZUV
+const AXES = axesLetters("XYZUV")
 const enableAuthentication = process.env.AUTH === "1"
 let lastconnection = Date.now()
 let logindone = false
@@ -30,7 +33,7 @@ let change = false
 const emulationESP400 = false
 
 const state = {
-    position: { X: 0, Y: 0, Z: 0 },
+    position: zeroPosition(AXES),
     units: "G21", //modal G20/G21
     reportInches: "0", //$13
     activeTool: 0,
@@ -44,7 +47,7 @@ let tpwOutcome = "ok"
 let tpwProbing = false
 let tpwTimer = null
 //writable grbl settings reflected in $$ output ($341 default: manual touch off)
-const grblSettings = { "341": "1" }
+const grblSettings = { 341: "1" }
 let jog = null
 const JOGCANCEL_BYTE = 0x85
 const CYCLESTART_BYTE = 0x81
@@ -58,17 +61,11 @@ function parseAxis(url, axis) {
 function applyJogPosition() {
     if (!jog) return
     const elapsed = Date.now() - jog.startTime
-    if (elapsed >= jog.durationMs) {
-        state.position.X = jog.startPos.X + jog.delta.X
-        state.position.Y = jog.startPos.Y + jog.delta.Y
-        state.position.Z = jog.startPos.Z + jog.delta.Z
-        jog = null
-        return
-    }
-    const t = elapsed / jog.durationMs
-    state.position.X = jog.startPos.X + jog.delta.X * t
-    state.position.Y = jog.startPos.Y + jog.delta.Y * t
-    state.position.Z = jog.startPos.Z + jog.delta.Z * t
+    const t = Math.min(elapsed / jog.durationMs, 1)
+    AXES.forEach(
+        (l) => (state.position[l] = jog.startPos[l] + jog.delta[l] * t)
+    )
+    if (t >= 1) jog = null
 }
 
 function getLastconnection() {
@@ -87,11 +84,14 @@ function currentStateName() {
     return "Idle"
 }
 
+function wposList() {
+    return AXES.map((l) => formatPos(state.position[l])).join(",")
+}
+
 function buildStatusReport() {
     applyJogPosition()
-    const { X, Y, Z } = state.position
-    const wpos = `${formatPos(X)},${formatPos(Y)},${formatPos(Z)},1.000,1.000`
-    return `<${currentStateName()}|WPos:${wpos}|FS:0,0|WCO:0.000,0.000,0.000,1.000,1.000>\n`
+    const wpos = wposList()
+    return `<${currentStateName()}|WPos:${wpos}|FS:0,0|WCO:${padValues("0.000", AXES)}>\n`
 }
 
 //mimic ESP3D firmware auto report: push status to all ws clients
@@ -124,7 +124,10 @@ const commandsQuery = (req, res, SendWS) => {
     }
     lastconnection = Date.now()
 
-    if (url.indexOf(String.fromCharCode(JOGCANCEL_BYTE)) !== -1 || (typeof url === "string" && url.includes("%85"))) {
+    if (
+        url.indexOf(String.fromCharCode(JOGCANCEL_BYTE)) !== -1 ||
+        (typeof url === "string" && url.includes("%85"))
+    ) {
         if (jog) {
             applyJogPosition()
             jog = null
@@ -140,11 +143,12 @@ const commandsQuery = (req, res, SendWS) => {
             jog = null
         }
         const rest = url.substring(url.indexOf("$J=") + 3)
-        const x = parseAxis(rest, "X") || 0
-        const y = parseAxis(rest, "Y") || 0
-        const z = parseAxis(rest, "Z") || 0
+        const delta = {}
+        AXES.forEach((l) => (delta[l] = parseAxis(rest, l) || 0))
         const F = parseAxis(rest, "F")
-        const distance = Math.sqrt(x * x + y * y + z * z)
+        const distance = Math.sqrt(
+            AXES.reduce((acc, l) => acc + delta[l] * delta[l], 0)
+        )
         if (distance < 1e-6) {
             SendWS("ok\n")
             res.send("")
@@ -154,8 +158,8 @@ const commandsQuery = (req, res, SendWS) => {
         const durationMs = (distance / feedrate) * 60 * 1000
         jog = {
             startTime: Date.now(),
-            startPos: { X: state.position.X, Y: state.position.Y, Z: state.position.Z },
-            delta: { X: x, Y: y, Z: z },
+            startPos: { ...state.position },
+            delta,
             durationMs,
         }
         SendWS("ok\n")
@@ -227,12 +231,13 @@ const commandsQuery = (req, res, SendWS) => {
                 state.alarm = true
                 SendWS("ALARM:5\n")
             } else {
-                const { X, Y, Z } = state.position
-                SendWS(
-                    `[PRB:${formatPos(X)},${formatPos(Y)},${formatPos(
-                        Z - 2
-                    )}:1]\n` + "ok\n"
-                )
+                //probe touches 2 mm below the current Z
+                const prb = AXES.map((l) =>
+                    formatPos(
+                        l == "Z" ? state.position.Z - 2 : state.position[l]
+                    )
+                ).join(",")
+                SendWS(`[PRB:${prb}:1]\n` + "ok\n")
             }
         }, 2000)
         res.send("")
@@ -242,16 +247,23 @@ const commandsQuery = (req, res, SendWS) => {
     if (req.query.cmd && req.query.cmd == "?") {
         applyJogPosition()
         countStatus++
-        const { X, Y, Z } = state.position
-        const wpos = `${formatPos(X)},${formatPos(Y)},${formatPos(Z)},1.000,1.000`
+        const wpos = wposList()
         if (countStatus == 1)
-            SendWS(`<Idle|WPos:${wpos}|FS:0,0|WCO:0.000,0.000,0.000,1.000,1.000>\n`)
+            SendWS(
+                `<Idle|WPos:${wpos}|FS:0,0|WCO:${padValues("0.000", AXES)}>\n`
+            )
         else if (countStatus == 2)
-            SendWS(`<Run|WPos:${wpos}|SD:0.1,pcb_zebra.gcode||FS:0,0|Ov:100,100,100|Pn:XYZV>\n`)
+            SendWS(
+                `<Run|WPos:${wpos}|SD:0.1,pcb_zebra.gcode||FS:0,0|Ov:100,100,100|Pn:XYZV>\n`
+            )
         else if (countStatus > 2 && countStatus < 8)
-            SendWS(`<Run|WPos:${wpos}|SD:0.2,pcb_zebra.gcode|FS:0,0|A:S|Pn:P>\n`)
+            SendWS(
+                `<Run|WPos:${wpos}|SD:0.2,pcb_zebra.gcode|FS:0,0|A:S|Pn:P>\n`
+            )
         else
-            SendWS(`<Run|WPos:${wpos}|SD:100.0,pcb_zebra.gcode|FS:0,0|A:S|Pn:P>\n`)
+            SendWS(
+                `<Run|WPos:${wpos}|SD:100.0,pcb_zebra.gcode|FS:0,0|A:S|Pn:P>\n`
+            )
         if (countStatus == 10) countStatus = 0
 
         res.send("")
@@ -291,10 +303,11 @@ const commandsQuery = (req, res, SendWS) => {
                 Hostname: "esp3d",
                 WiFiMode: "STA",
                 WebUpdate: "Enabled",
-                FlashFileSystem: process.env.NOFLASH === "1" ? "none" : "LittleFS",
+                FlashFileSystem:
+                    process.env.NOFLASH === "1" ? "none" : "LittleFS",
                 HostPath: process.env.WEBROOT || "/www",
                 Time: "none",
-                Axisletters: "XYZUV",
+                Axisletters: AXES.join(""),
             },
         })
         return
@@ -341,6 +354,15 @@ const commandsQuery = (req, res, SendWS) => {
                 { id: "FW arch", value: "ESP32" },
             ],
         })
+        return
+    }
+    //grblHAL setting $701 rotary options (bit 1: no x25.4 on F of rotary
+    //moves in modal G20), default 0; only with more than 3 axes. Before the
+    //[ESP701] handler below, which matches any "701"
+    if (url.indexOf("$701") != -1) {
+        if (AXES.length > 3) SendWS("$701=0\n" + "ok\n")
+        else SendWS("error:3\n")
+        res.send("")
         return
     }
     if (url.indexOf("701") != -1) {
@@ -407,8 +429,23 @@ const commandsQuery = (req, res, SendWS) => {
         return
     }
 
+    //rotary axes bitfield (bit 0 = 4th axis), set by the dev option rotary=
+    //(default: A B C rotary, U V W linear). Only exists with more than 3 axes
+    if (url.indexOf("$376") != -1) {
+        if (AXES.length > 3) {
+            SendWS(`$376=${rotaryMask(AXES)}\n` + "ok\n")
+        } else SendWS("error:3\n")
+        res.send("")
+        return
+    }
+
     if (url.indexOf("$I") != -1) {
-        SendWS("[VER:1.1f.20170801:]\n" + "[OPT:VZHTL,15,128]\n")
+        SendWS(
+            "[VER:1.1f.20170801:]\n" +
+                "[OPT:VZHTL,15,128]\n" +
+                `[AXS:${AXES.length}:${AXES.join("")}]\n` +
+                "ok\n"
+        )
         res.send("")
         return
     }
@@ -445,17 +482,17 @@ const commandsQuery = (req, res, SendWS) => {
 
     if (url.indexOf("$#") != -1) {
         SendWS(
-            "[G54:4.000,0.000,0.000]\n" +
-                "[G55:4.000,6.000,7.000]\n" +
-                "[G56:0.000,0.000,0.000]\n" +
-                "[G57:0.000,0.000,0.000]\n" +
-                "[G58:0.000,0.000,0.000]\n" +
-                "[G59:0.000,0.000,0.000]\n" +
-                "[G28:1.000,2.000,0.000]\n" +
-                "[G30:4.000,6.000,0.000]\n" +
-                "[G92:0.000,0.000,0.000]\n" +
+            `[G54:${padValues("4.000,0.000,0.000", AXES)}]\n` +
+                `[G55:${padValues("4.000,6.000,7.000", AXES)}]\n` +
+                `[G56:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G57:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G58:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G59:${padValues("0.000,0.000,0.000", AXES)}]\n` +
+                `[G28:${padValues("1.000,2.000,0.000", AXES)}]\n` +
+                `[G30:${padValues("4.000,6.000,0.000", AXES)}]\n` +
+                `[G92:${padValues("0.000,0.000,0.000", AXES)}]\n` +
                 "[TLO:0.000]\n" +
-                "[PRB:0.000,0.000,0.000:1]\n"
+                `[PRB:${padValues("0.000,0.000,0.000", AXES)}:1]\n`
         )
         res.send("")
         return

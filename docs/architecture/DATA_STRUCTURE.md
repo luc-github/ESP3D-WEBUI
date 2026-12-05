@@ -8,8 +8,8 @@ This document describes the general structure of main objects used in the WebUI 
 
 ## Main structures (overview)
 
-- **User preferences** — Stored in flash; see **docs/preferences.md** for the format (custom, settings, extensions).
-- **Application preferences** — In code; define how each setting is displayed and validated (see `src/targets/*/preferences.json` and **docs/preferences.md**).
+- **User preferences** — Stored in flash; see **docs/api/preferences.md** for the format (custom, settings, extensions).
+- **Application preferences** — In code; define how each setting is displayed and validated (see `src/targets/*/preferences.json` and **docs/api/preferences.md**).
 - **Connection / capabilities** — ESP800 and related responses; structure may vary by firmware (reference: esp3d.io or firmware docs).
 
 *(Add sections below from datastructure.txt when needed: e.g. connection object, panel state, file list format.)*

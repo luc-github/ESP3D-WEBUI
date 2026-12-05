@@ -63,12 +63,16 @@ const getStatus = (str) => {
     const status_pattern = /<(?<state>[^:\|]+):*(?<code>[^\|:]*)\|/i
     const ov_patern = /\|Ov:(?<ov>[^\|>]+)/i
     const pn_patern = /\|Pn:(?<pn>[^\|>]+)/i
+    const mpg_patern = /\|MPG:(?<mpg>[01])/i
     const fs_patern = /\|Fs:(?<fs>[^\|>]+)/i
     const a_patern = /\|A:(?<a>[^\|>]+)/i
     const bf_patern = /\|Bf:(?<bf>[^\|>]+)/i
     const f_patern = /\|F:(?<f>[^\|>]+)/i
     const ln_patern = /\|Ln:(?<ln>[^\|>]+)/i
-    const sd_stream = /SD:(?<sd>[^\|>]+)/i
+    //only a running grblHAL SD job: "|SD:<percent>,<file name>".
+    //"|SD:<n>" alone is the card mount state, sent in every complete
+    //report (0x87), and "|SD:Pending" waits for a cycle start
+    const sd_stream = /\|SD:(?<sd>[\d.]+,[^\|>]*)/i
     let result = null
 
     //line number
@@ -105,6 +109,10 @@ const getStatus = (str) => {
             acc[cur] = true
             return acc
         }, {})
+    }
+    //MPG mode: only reported on change, 1 = the MPG pendant has control
+    if ((result = mpg_patern.exec(str)) !== null) {
+        res.mpg = result.groups.mpg == "1"
     }
     //set each flag to a variable
     if ((result = pn_patern.exec(str)) !== null) {
@@ -185,12 +193,10 @@ const getStatus = (str) => {
             console.error(e)
         }
     }
-    //export positions
-    const defaultletters = "xyzabc"
-    const definedletters = useSettingsContextFn.getValue("Axisletters")
-    const letterslist = definedletters
-        ? definedletters.toLowerCase().split("")
-        : defaultletters.split("")
+    //export positions: letters from [AXS:] (enabled axes, same count as
+    //MPos), else Axisletters of [ESP800] (only sent by grblHAL's own WebUI
+    //plugin), else XYZABC
+    const letterslist = getAxisLetters().toLowerCase().split("")
     letterslist.forEach((letter, index) => {
         res.positions[letter] = index < mpos.length ? mpos[index] : undefined
         res.positions["w" + letter] =
@@ -386,8 +392,11 @@ const getSensor = (str) => {
 ////////////////////////////////////////////////////////
 //
 // Reset
+//welcome line, sent to every connection after each reset (report.c):
+//"GrblHAL <version> ['$' or '$HELP' for help]" (COMPATIBILITY_LEVEL 0,
+//default) or "Grbl <version> ['$' for help]" (level 1 or more)
 const isReset = (str) => {
-    const reg_search = /^Grbl\s[0-9]+.[0-9]+[a-z]+\s\['\$'\sfor\shelp\]/g
+    const reg_search = /^Grbl(HAL)?\s\S+\s\['\$'.*for help\]/
     return reg_search.test(str)
 }
 ////////////////////////////////////////////////////////
@@ -426,7 +435,62 @@ const getGrblSetting = (str) => {
     return result
 }
 
+////////////////////////////////////////////////////////
+//
+// Axes: [AXS:<n>:<letters>] in $I+ (real axis names, enabled axes) and
+// $376 rotary axes bitfield (bit k = axis index 3+k, only with > 3 axes).
+// See esp3d.io/esp3d-starlight/docs/cnc_units_reference.md
+// $701 "Rotary options" (bit 1: no x25.4 on F of rotary moves when the
+// MODAL unit is G20), only with > 3 axes, null if unknown
+const axesInfo = { letters: null, rotaryMask: null, rotaryOptions: null }
+
+const isAxes = (str) => /\[AXS:\d+:[A-Z]+\]/i.test(str)
+
+const getAxes = (str) => {
+    const result = /\[AXS:(?<n>\d+):(?<letters>[A-Z]+)\]/i.exec(str)
+    if (!result) return null
+    return {
+        count: parseInt(result.groups.n),
+        letters: result.groups.letters.toUpperCase(),
+    }
+}
+
+const getAxisLetters = () =>
+    axesInfo.letters ||
+    (useSettingsContextFn.getValue("Axisletters") || "XYZABC").toUpperCase()
+
+//rotary axis = degrees, whatever G20/G21 and $13. grblHAL decides by $376
+//bits, not by the letter. Until $376 is known, every axis after Z is
+//assumed rotary (same rule as ESP3D-X): the safe side, as a linear axis
+//jogged with G21 moves less, while a rotary one in G20 would turn 25.4x
+//too fast
+const isRotaryAxis = (letter) => {
+    const L = (letter || "").toUpperCase()
+    const index = getAxisLetters().indexOf(L)
+    if (index < 3) return false
+    if (axesInfo.rotaryMask !== null)
+        return (axesInfo.rotaryMask & (1 << (index - 3))) != 0
+    return true
+}
+
+//unit word of a rotary $J line, so that F is in degrees/min:
+//modal G21 -> G21; modal G20 -> G21, unless $701 bit 1 is set: grblHAL
+//then cancels the x25.4 itself because the MODAL unit is G20, and a G21
+//in the line would make the feed 25.4 times too slow -> G20
+const rotaryJogUnitWord = (workUnit) => {
+    if (workUnit != "in") return "G21"
+    if (axesInfo.rotaryOptions !== null && axesInfo.rotaryOptions & 2)
+        return "G20"
+    return "G21"
+}
+
 export {
+    rotaryJogUnitWord,
+    axesInfo,
+    isAxes,
+    getAxes,
+    getAxisLetters,
+    isRotaryAxis,
     isOk,
     isStatus,
     getStatus,

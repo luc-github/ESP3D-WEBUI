@@ -88,91 +88,112 @@ function disableUI(state = true, ignore) {
     disableNode(document.getElementById("menu"), state, ignore)
 }
 
+//Lock the UI while a firmware query is ongoing and show the connection
+//screen in "processing" mode on top of it, so the user knows why, with a
+//cancel button (the firmware may never answer, e.g. grblHAL ignores the
+//stream commands while a MPG pendant has control)
+function setUiBusy(state = true, onCancel) {
+    disableUI(state)
+    if (useUiContextFn.setBusy)
+        useUiContextFn.setBusy(state ? { onCancel } : null)
+}
+
 const generateDependIds = (depend, settings) => {
-    const dependIds = [];
+    const dependIds = []
     if (Array.isArray(depend)) {
         depend.forEach((d) => {
             if (d.id) {
-                const element = useUiContextFn.getElement(d.id, settings);
-                if (element) dependIds.push(element.value);
+                const element = useUiContextFn.getElement(d.id, settings)
+                if (element) dependIds.push(element.value)
             }
             if (d.orGroups) {
-                d.orGroups.forEach(group => {
-                    dependIds.push(...generateDependIds(group, settings));
-                });
+                d.orGroups.forEach((group) => {
+                    dependIds.push(...generateDependIds(group, settings))
+                })
             }
-        });
+        })
     }
-    return dependIds;
+    return dependIds
 }
 
 //this won't change as it is initalised with [ESP800] which is call at start
 //expressions are parsed, not eval()'d (see connectionExpr.js)
 const connectionDepend = (depend, connectionsettings) => {
     if (Array.isArray(depend)) {
-        return depend.every(d => {
+        return depend.every((d) => {
             if (d.connection_id && connectionsettings[d.connection_id]) {
                 if (d.value) {
-                    return evalConnectionValue(connectionsettings[d.connection_id], d.value);
+                    return evalConnectionValue(
+                        connectionsettings[d.connection_id],
+                        d.value
+                    )
                 } else if (d.contains) {
-                    return connectionContains(connectionsettings[d.connection_id], d.contains);
+                    return connectionContains(
+                        connectionsettings[d.connection_id],
+                        d.contains
+                    )
                 }
             }
-            return true;
-        });
+            return true
+        })
     }
-    return true;
+    return true
 }
 //this is dynamic as it is depending on the preferences settings
 const settingDepend = (depend, settings, connectionsettings) => {
     if (Array.isArray(depend)) {
-        return depend.every(d => {
+        return depend.every((d) => {
             if (d.id) {
-                const element = useUiContextFn.getElement(d.id, settings);
+                const element = useUiContextFn.getElement(d.id, settings)
                 if (typeof d.value !== "undefined") {
-                    return element ? element.value === d.value : false === d.value;
+                    return element
+                        ? element.value === d.value
+                        : false === d.value
                 } else if (typeof d.notvalue !== "undefined") {
-                    return element ? element.value !== d.notvalue : false !== d.notvalue;
+                    return element
+                        ? element.value !== d.notvalue
+                        : false !== d.notvalue
                 }
             }
             if (d.orGroups) {
-                return d.orGroups.some(group => 
+                return d.orGroups.some((group) =>
                     checkDependencies(group, settings, connectionsettings)
-                );
+                )
             }
-            return true;
-        });
+            return true
+        })
     }
-    return true;
+    return true
 }
 
 const checkDependencies = (depend, settings, connectionsettings) => {
     if (Array.isArray(depend)) {
-        return depend.every(d => {
+        return depend.every((d) => {
             if (d.id) {
-                return settingDepend([d], settings, connectionsettings);
+                return settingDepend([d], settings, connectionsettings)
             }
             if (d.connection_id) {
-                return connectionDepend([d], connectionsettings);
+                return connectionDepend([d], connectionsettings)
             }
             if (d.orGroups) {
-                return d.orGroups.some(group => 
+                return d.orGroups.some((group) =>
                     checkDependencies(group, settings, connectionsettings)
-                );
+                )
             }
-            return true;
-        });
+            return true
+        })
     }
-    return true;
+    return true
 }
 
 export {
     createComponent,
     disableNode,
     disableUI,
+    setUiBusy,
     generateUID,
     getColClasses,
     generateDependIds,
     connectionDepend,
-    checkDependencies
+    checkDependencies,
 }

@@ -13,7 +13,7 @@
    -------
    Upload the file to the `themes/` directory of the device (or to the
    root of the filesystem), then select it in Settings > Interface.
-   See docs/themes.md for the scanner rules and the JSON bundle format
+   See docs/api/themes.md for the scanner rules and the JSON bundle format
    (fonts, external scripts, custom JS).
 
    Rules
@@ -119,7 +119,7 @@ body {
     background-color: var(--esp3d-body-bg) !important;
     color: var(--esp3d-body-font) !important;
     /* font-family: "MyFont", sans-serif !important;  (see JSON bundle
-       format in docs/themes.md to embed a font file) */
+       format in docs/api/themes.md to embed a font file) */
 }
 
 /* Links */

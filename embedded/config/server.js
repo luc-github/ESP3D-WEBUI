@@ -34,7 +34,7 @@ let sdpath = path.normalize(__dirname + "/../server/sd/");
 //API uses absolute FS paths from the real root. Set it as first CLI
 //argument (npm run server -- /www) or with the HOSTPATH env var
 //(default "/"); fixtures must then live under server/public/www/.
-//See docs/hostpath_files_api.md
+//See docs/architecture/hostpath_files_api.md
 let hostPathValue = process.argv[2] || process.env.HOSTPATH || "/";
 //Git Bash mangles leading-/ arguments into Windows paths - reject with a
 //hint rather than rooting the FS at a nonsense location
@@ -773,7 +773,7 @@ app.all("/files", function (req, res) {
     if (noFlash) return res.status(400).send("No flash filesystem");
     let mypath = req.query.path;
     let url = req.originalUrl;
-    //every operation uses absolute FS paths - docs/hostpath_files_api.md
+    //every operation uses absolute FS paths - docs/architecture/hostpath_files_api.md
     let filepath = path.normalize(
         filesRoot + (mypath || "/") + "/" + req.query.filename
     );

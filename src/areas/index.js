@@ -51,6 +51,8 @@ const ViewContainer = () => {
             <Fragment>
                 <Menu />
                 <MainContainer />
+                {/* keep the panels mounted: an ongoing query belongs to them */}
+                {connection.busyState && <ConnectionContainer processing />}
             </Fragment>
         )
     else {

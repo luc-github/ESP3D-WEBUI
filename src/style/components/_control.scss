@@ -842,3 +842,14 @@ progress::-moz-progress-bar {
 .btn-static {
     cursor: default;
 }
+
+//connection screen shown on top of the locked UI during a firmware query
+.processing-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: var(--body-bg, $body-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

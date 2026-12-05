@@ -4,7 +4,7 @@
         "version": "1.0.0",
         "owner": "ESP3D",
         "github": "https://github.com/luc-github/ESP3D-WEBUI",
-        "description": "Advanced example theme: dark neon palette, web font (Google Fonts - requires internet; embed a base64 font for offline devices, see docs/themes.md), glow / motion effects, and a custom logo injected by js.",
+        "description": "Advanced example theme: dark neon palette, web font (Google Fonts - requires internet; embed a base64 font for offline devices, see docs/api/themes.md), glow / motion effects, and a custom logo injected by js.",
         "supportedVersion": "3.*",
         "targetSystem": "*"
     },

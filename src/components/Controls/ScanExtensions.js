@@ -162,7 +162,7 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
     const scanExtensions = () => {
         setIsLoading(true)
         //files and sdfiles both take absolute FS paths; web resources live
-        //under the host path (see docs/hostpath_files_api.md)
+        //under the host path (see docs/architecture/hostpath_files_api.md)
         const base = (
             useSettingsContextFn.getValue("HostUploadPath") || ""
         ).replace(/\/$/, "")

@@ -10,3 +10,4 @@ languages/backup/
 build_analysis/*
 test/out/
 config/.menu-last.json
+discussions-consensus/

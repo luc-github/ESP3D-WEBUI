@@ -22,7 +22,7 @@ import { SDEXT } from "./SDEXT-source"
 import { CMD } from "./CMD-source"
 import { TFTUSB } from "./TFT-USB-source"
 import { TFTSD } from "./TFT-SD-source"
-import { disableUI } from "../../../components/Helpers"
+import { setUiBusy } from "../../../components/Helpers"
 
 //only one query at once
 const onGoingQuery = {
@@ -41,7 +41,7 @@ const startCatchResponse = (source, command, feedbackfn, arg, cbfn) => {
     if (onGoingQuery.source != "") {
         return false
     }
-    disableUI(true)
+    setUiBusy(true, () => cancelCatchResponse())
     onGoingQuery.source = source
     onGoingQuery.command = command
     onGoingQuery.arg = arg
@@ -58,7 +58,20 @@ const startCatchResponse = (source, command, feedbackfn, arg, cbfn) => {
 //stop the catch in stream
 const stopCatchResponse = () => {
     onGoingQuery.source = ""
-    disableUI(false)
+    setUiBusy(false)
+}
+
+//user canceled the catch (e.g. the firmware never answers)
+const cancelCatchResponse = () => {
+    if (onGoingQuery.source == "") return
+    stopCatchResponse()
+    if (onGoingQuery.feedback)
+        onGoingQuery.feedback({
+            status: "error",
+            command: onGoingQuery.command,
+            arg: onGoingQuery.arg,
+            content: "canceled",
+        })
 }
 
 //steps
@@ -139,6 +152,7 @@ const processStream = (type = "stream", data = "") => {
 const processor = {
     startCatchResponse,
     stopCatchResponse,
+    cancelCatchResponse,
     handle: processStream,
 }
 

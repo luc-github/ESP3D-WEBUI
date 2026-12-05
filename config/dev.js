@@ -2,7 +2,7 @@
  * Dev launcher: mock server + webpack dev server (+ Caddy HTTPS front)
  *
  *   node config/dev.js <Target> <Subtarget> [secure] [auth] [root=<subdir>]
- *                      [noflash] [nosd]          (see config/README.md)
+ *                      [noflash] [nosd] [axes=<3..6>]  (see config/README.md)
  *   npm run dev-cnc-grblhal            -> http://localhost:8088
  *   npm run dev-cnc-grblhal secure     -> https://localhost:8443
  *   npm run dev-cnc-grblhal auth       -> mock with authentication (admin/admin)
@@ -11,6 +11,9 @@
  *                                         exist under server/<T>/<S>/Flash/www)
  *   npm run dev-cnc-grblhal noflash    -> no flash FS, web files on the SD card
  *   npm run dev-cnc-grblhal nosd       -> no SD card (with noflash: nothing stored)
+ *   npm run dev-cnc-grblhal axes=4     -> CNC targets: 3 to 6 axes (X Y Z A B C)
+ *   npm run dev-cnc-grblhal axes=5 rotary=A -> grblHAL $376: only A rotary
+ *                                         (all | none | letters, default A B C)
  *
  * secure mode needs Caddy (https://caddyserver.com, `winget install CaddyServer.Caddy`):
  *   https://localhost:8443 -> webpack dev server 8088 (dev bundle)
@@ -29,13 +32,17 @@ const auth = args.includes("auth")
 const noflash = args.includes("noflash")
 const nosd = args.includes("nosd")
 const rootArg = args.find((a) => a.startsWith("root="))
+const axesArg = args.find((a) => a.startsWith("axes="))
+const rotaryArg = args.find((a) => a.startsWith("rotary="))
 const [target = "Printer3D", subtarget = "Marlin"] = args.filter(
     (a) =>
         a !== "secure" &&
         a !== "auth" &&
         a !== "noflash" &&
         a !== "nosd" &&
-        !a.startsWith("root=")
+        !a.startsWith("root=") &&
+        !a.startsWith("axes=") &&
+        !a.startsWith("rotary=")
 )
 
 const env = {
@@ -55,6 +62,32 @@ if (rootArg) {
     let w = rootArg.substring("root=".length)
     if (!w.startsWith("/")) w = "/" + w
     env.WEBROOT = w.replace(/\/+$/, "") || "/"
+}
+//axes=<3..6>: number of axes simulated by the CNC mocks (X Y Z A B C),
+//read by config/targets/CNC/axes.js
+if (axesArg) {
+    const n = parseInt(axesArg.substring("axes=".length), 10)
+    if (!(n >= 3 && n <= 6)) {
+        console.error("axes= must be 3, 4, 5 or 6")
+        process.exit(1)
+    }
+    if (target !== "CNC")
+        console.log("axes= is only used by the CNC targets, ignored")
+    else env.AXES = String(n)
+}
+//rotary=<all|none|letters>: which axes after Z are rotary, i.e. the
+//grblHAL $376 answer of the mock (default: A B C rotary). grblHAL only
+if (rotaryArg) {
+    const v = rotaryArg.substring("rotary=".length).toUpperCase()
+    if (!/^(ALL|NONE|[ABC]+)$/.test(v)) {
+        console.error(
+            "rotary= must be all, none or axis letters among A B C (e.g. rotary=AC)"
+        )
+        process.exit(1)
+    }
+    if (target !== "CNC" || subtarget !== "grblHAL")
+        console.log("rotary= is only used by the CNC grblHAL target, ignored")
+    else env.ROTARY = v
 }
 
 const commands = ['"npm run server"', '"npm run front"']
@@ -107,6 +140,8 @@ if (secure) {
 const options = [
     secure ? "secure" : null,
     rootArg ? `webRoot=${env.WEBROOT}` : null,
+    env.AXES ? `${env.AXES} axes` : null,
+    env.ROTARY ? `rotary axes: ${env.ROTARY.toLowerCase()}` : null,
     auth ? "auth (admin/admin)" : null,
     noflash ? "noflash (no flash FS, web files on SD)" : null,
     nosd ? "nosd (no SD card)" : null,

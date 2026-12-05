@@ -89,6 +89,27 @@ const MENU = {
             def: "",
             arg: "root",
         },
+        {
+            id: "axes",
+            label: "Number of axes (X Y Z A B C)",
+            type: "choice",
+            values: ["default", "3", "4", "5", "6"],
+            def: "default",
+            arg: "axes",
+            //only asked, and only passed, for these systems
+            systems: ["CNC"],
+        },
+        {
+            id: "rotary",
+            label: 'Rotary axes after Z (grblHAL $376): "all", "none" or letters e.g. AC, empty = A B C',
+            type: "text",
+            def: "",
+            arg: "rotary",
+            systems: ["CNC"],
+            targets: ["grblHAL"],
+            //only with more than 3 axes ($376 does not exist otherwise)
+            when: (options) => parseInt(options.axes, 10) > 3,
+        },
     ],
 }
 
@@ -164,6 +185,10 @@ async function askOption(opt, def, canGoBack) {
         console.log("Answer y or n")
         return null
     }
+    if (opt.type === "choice") {
+        const d = def === undefined ? opt.def : def
+        return choose(opt.label, opt.values, d, canGoBack)
+    }
     const d = def === undefined ? opt.def : def
     const a = await ask(`${opt.label} [${d || "-"}${back}, "-" = empty]: `)
     if (a.toLowerCase() === "q") quit()
@@ -173,13 +198,24 @@ async function askOption(opt, def, canGoBack) {
     return a
 }
 
-function devArgs(options) {
+//an option limited to some systems (opt.systems), targets (opt.targets) or
+//to the answers of the previous options (opt.when) is skipped otherwise
+const optionFor = (opt, state) =>
+    (!opt.systems || opt.systems.includes(state.system)) &&
+    (!opt.targets || opt.targets.includes(state.target)) &&
+    (!opt.when || opt.when(state.options || {}))
+
+function devArgs(state) {
+    const options = state.options || {}
     const args = []
     MENU.devOptions.forEach((opt) => {
+        if (!optionFor(opt, state)) return
         const v = options[opt.id] === undefined ? opt.def : options[opt.id]
         if (opt.type === "yesno") {
             if (v && opt.argWhenYes) args.push(opt.argWhenYes)
             if (!v && opt.argWhenNo) args.push(opt.argWhenNo)
+        } else if (opt.type === "choice") {
+            if (v && v !== opt.def) args.push(`${opt.arg}=${v}`)
         } else if (v) args.push(`${opt.arg}=${v}`)
     })
     return args
@@ -189,7 +225,7 @@ function commandFor(state) {
     if (state.action === "Build all") return MENU.buildAll()
     const t = MENU.systems[state.system][state.target]
     if (state.action === "Build one") return MENU.buildOne(t)
-    return MENU.dev(t, devArgs(state.options || {}))
+    return MENU.dev(t, devArgs(state))
 }
 
 //the questions, as a list of steps so that "b" can go back one step;
@@ -226,7 +262,7 @@ function buildSteps(state) {
     ]
     MENU.devOptions.forEach((opt) =>
         steps.push({
-            when: () => state.action === "Dev",
+            when: () => state.action === "Dev" && optionFor(opt, state),
             run: (back) => askOption(opt, (state.options || {})[opt.id], back),
             set: (v) =>
                 (state.options = { ...(state.options || {}), [opt.id]: v }),

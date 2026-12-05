@@ -84,7 +84,7 @@ The flash FS and the SD card are both present by default; `noflash` and
 | `npm run dev noflash nosd` | no | no | nowhere: the mock serves `dist/<target>/index.html.gz` as the built-in page |
 
 With `root=www`, the web files are in the `www` subfolder of the folder
-above. See `docs/hostpath_files_api.md` (WebUI repository) for the
+above. See `docs/architecture/hostpath_files_api.md` (WebUI repository) for the
 expected behavior of each case.
 
 ## Secure mode

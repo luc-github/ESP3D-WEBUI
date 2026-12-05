@@ -29,6 +29,7 @@ import {
     useUiContextFn,
 } from "../../../contexts"
 import { useHttpFn } from "../../../hooks"
+import { T } from "../../../components/Translations"
 import { processor } from "./processor"
 import { isVerboseOnly } from "./stream"
 import { eventsList, variablesList } from "."
@@ -55,11 +56,25 @@ import {
     getGrblSetting,
     isStreamingStatus,
     getStreamingStatus,
+    axesInfo,
+    isAxes,
+    getAxes,
+    isRotaryAxis,
+    rotaryJogUnitWord,
 } from "./filters"
 
 const lastStatus = {}
 const lastStates = {}
 const lastPins = {}
+
+//while the MPG pendant has control, grblHAL turns off the RX of the main
+//stream (stream_mpg_enable): every byte from ESP3D is lost, realtime
+//commands included, and nothing is replayed at MPG:0. Only ESP3D
+//commands, handled by ESP3D itself, still work
+const isAcceptedInMpgMode = (cmd) => {
+    const c = cmd.trim()
+    return c.length == 0 || c.startsWith("[ESP")
+}
 
 /*
  * Local const
@@ -92,6 +107,11 @@ const TargetContextProvider = ({ children }) => {
     const [gcodeParameters, setGcodeParameters] = useState({})
     const [grblVersion, setGrblVersion] = useState({})
     const [grblSettings, setGrblSettings] = useState({})
+    //MPG mode: null = unknown, true = the MPG pendant has control
+    const [mpgMode, setMpgMode] = useState(null)
+    //$341 tool change mode, undefined = unknown
+    const [toolChangeMode, setToolChangeMode] = useState()
+    const lastMpg = useRef(null)
     const gcodeParametersRef = useRef({})
     const { terminal } = useDatasContext()
     const dataBuffer = useRef({
@@ -111,10 +131,24 @@ const TargetContextProvider = ({ children }) => {
             //query report unit setting once connection is ready
             //use useHttpFn.createNewRequest at call time as it may not be initialised yet
             setTimeout(() => {
+                //complete status report (realtime 0x87): gives the current
+                //MPG mode, which is otherwise only reported on change.
+                //Lost if the MPG pendant has control: then the pendant's own
+                //periodic 0x87 (ESP3D-X: every 5 s) brings |MPG:1 to all clients
                 useHttpFn.createNewRequest(
-                    espHttpURL("command", { cmd: "$13" }),
+                    espHttpURL("command", { cmd: "\x87" }),
                     { method: "GET" },
                     { onSuccess: () => {}, onFail: () => {} }
+                )
+                //report unit ($13), work unit ([GC:] of $G) and the axes
+                //([AXS:] of $I+, always in the extended build info; $I and
+                //$I+ are refused while moving, so read them here)
+                ;["$13", "$G", "$I+"].forEach((cmd) =>
+                    useHttpFn.createNewRequest(
+                        espHttpURL("command", { cmd }),
+                        { method: "GET" },
+                        { onSuccess: () => {}, onFail: () => {} }
+                    )
                 )
             }, 2000)
             if (useSettingsContextFn.getValue("Axisletters")) {
@@ -153,6 +187,34 @@ const TargetContextProvider = ({ children }) => {
                     })
                 }
                 setPinStates(lastPins)
+                //MPG field is only sent on change, so keep the last known value
+                if (
+                    response.mpg !== undefined &&
+                    response.mpg !== lastMpg.current
+                ) {
+                    const previous = lastMpg.current
+                    lastMpg.current = response.mpg
+                    setMpgMode(response.mpg)
+                    processor.setMpgMode(response.mpg)
+                    //no toast for an initial "MPG:0", nothing changed for the user
+                    if (response.mpg || previous !== null)
+                        useUiContextFn.toasts.addToast({
+                            content: T(response.mpg ? "CN133" : "CN134"),
+                            type: response.mpg ? "warning" : "success",
+                        })
+                    //control is back: queries sent during MPG:1 were lost
+                    //(startup $13) and the pendant may have changed the modal
+                    //states (units, coordinate system...): read them again
+                    if (previous === true && response.mpg === false) {
+                        ;["$13", "$G"].forEach((cmd) =>
+                            useHttpFn.createNewRequest(
+                                espHttpURL("command", { cmd }),
+                                { method: "GET" },
+                                { onSuccess: () => {}, onFail: () => {} }
+                            )
+                        )
+                    }
+                }
                 if (response.positions) {
                     setPositions(response.positions)
                     const names = [
@@ -258,6 +320,38 @@ const TargetContextProvider = ({ children }) => {
                 if (response && response.id == "13") {
                     setReportUnit(response.value)
                 }
+                //tool change mode, read by the tool change panel
+                if (response && response.id == "341") {
+                    setToolChangeMode(response.value.trim())
+                }
+                //rotary axes bitfield (bit 0 = 4th axis)
+                if (response && response.id == "376") {
+                    const mask = parseInt(response.value)
+                    axesInfo.rotaryMask = isNaN(mask) ? null : mask
+                }
+                //rotary options (bit 1: feed of rotary moves not x25.4)
+                if (response && response.id == "701") {
+                    const options = parseInt(response.value)
+                    axesInfo.rotaryOptions = isNaN(options) ? null : options
+                }
+            }
+            //real axis names and count (answer to $I+); $376 exists only
+            //with more than 3 axes
+            if (isAxes(data)) {
+                const axes = getAxes(data)
+                if (axes) {
+                    axesInfo.letters = axes.letters
+                    //$376 rotary axes and $701 rotary options
+                    if (axes.count > 3) {
+                        ;["$376", "$701"].forEach((cmd) =>
+                            useHttpFn.createNewRequest(
+                                espHttpURL("command", { cmd }),
+                                { method: "GET" },
+                                { onSuccess: () => {}, onFail: () => {} }
+                            )
+                        )
+                    } else axesInfo.rotaryMask = 0
+                }
             }
             //prefiltering
             if (data[0] === "[") {
@@ -312,6 +406,13 @@ const TargetContextProvider = ({ children }) => {
             }
             if (isReset(data)) {
                 eventsList.emit("reset", data)
+                //the parser was re-initialised (G21, then the $N0/$N1
+                //startup lines): read the modal states again
+                useHttpFn.createNewRequest(
+                    espHttpURL("command", { cmd: "$G" }),
+                    { method: "GET" },
+                    { onSuccess: () => {}, onFail: () => {} }
+                )
             }
         }
         if (type === "response") {
@@ -326,6 +427,17 @@ const TargetContextProvider = ({ children }) => {
         //etc...
     }
     const processData = (type, data, noecho = false) => {
+        //sent command (echo) that grblHAL will drop: the MPG pendant has control
+        if (
+            type == "echo" &&
+            lastMpg.current === true &&
+            !isAcceptedInMpgMode(data)
+        ) {
+            useUiContextFn.toasts.addToast({
+                content: `${T("CN136")}: ${data.trim()}`,
+                type: "error",
+            })
+        }
         if (data.length > 0) {
             if (type == "stream") {
                 //TODO
@@ -431,6 +543,9 @@ const TargetContextProvider = ({ children }) => {
 
     useTargetContextFn.processData = processData
     useTargetContextFn.setReportUnit = setReportUnit
+    //used by the jog and probe panels (degrees, G21 in rotary moves)
+    useTargetContextFn.isRotaryAxis = isRotaryAxis
+    useTargetContextFn.rotaryJogUnitWord = rotaryJogUnitWord
 
     const store = {
         positions,
@@ -446,6 +561,8 @@ const TargetContextProvider = ({ children }) => {
         gcodeParameters,
         grblVersion,
         grblSettings,
+        mpgMode,
+        toolChangeMode,
         processData,
     }
 

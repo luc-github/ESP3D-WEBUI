@@ -48,6 +48,8 @@ Options can be combined, in any order, e.g.
 | `root=<subdir>` | Overrides the web root of the target, i.e. the HostPath reported by `[ESP800]` (e.g. `root=www` → `/www`). In Git Bash, write `root=www`, not `root=/www`. |
 | `noflash` | No flash FS: `[ESP800]` reports `FlashFileSystem: "none"`, `/files` returns 400, and static URLs and the default document are served from the SD card. |
 | `nosd` | No SD card: `[ESP800]` reports `SDConnection: "none"` and `/sdfiles` returns 400. |
+| `axes=<3..6>` | CNC targets only: number of simulated axes, X Y Z A B C in that order (e.g. `axes=4` → X Y Z A). Applies to the status reports, jog, `$#` offsets, probe results and, for grblHAL, `Axisletters` in `[ESP800]`. Default: GRBL 3 axes (XYZ), grblHAL 5 axes (XYZUV). In `npm run menu`, asked only for the CNC system. |
+| `rotary=<all\|none\|letters>` | CNC grblHAL only, with `axes=` above 3: which axes after Z are rotary, i.e. the mock answer to `$376` (bit 0 = 4th axis). `all`, `none`, or the letters (e.g. `rotary=AC` with `axes=6`: A and C rotary, B linear). Default: A B C rotary, U V W linear. In `npm run menu`, asked only for grblHAL with more than 3 axes. |
 
 The flash FS and the SD card are both present by default (the SD
 connection type is the target's own: `direct` or `shared`); `noflash` and
@@ -68,7 +70,7 @@ test server uses the same two options.
 
 The web root directory is created empty if it does not exist: put a
 `preferences.json`, themes, etc. in it to test them. See
-`docs/hostpath_files_api.md` for the expected behavior of each case.
+`docs/architecture/hostpath_files_api.md` for the expected behavior of each case.
 
 ## Secure mode
 
@@ -106,6 +108,8 @@ starting `config/server.js` directly (`npm run server`).
 | `AUTH` | unset | `1` enables authentication (`auth` option). |
 | `NOFLASH` | unset | `1` simulates no flash FS (`noflash` option). |
 | `NOSD` | unset | `1` simulates no SD card (`nosd` option). |
+| `AXES` | unset | `3` to `6`: number of axes of the CNC mocks (`axes=` option). |
+| `ROTARY` | unset | `ALL`, `NONE` or axis letters: rotary axes of the grblHAL mock (`rotary=` option). |
 | `SECURE` | unset | `1` in secure mode. |
 | `WS_PUBLIC_PORT` | `8089` | WebSocket port reported by `[ESP800]` (`8444` in secure mode). |
 | `CADDY` | unset | Path to `caddy.exe` when it is not on the PATH. |

@@ -24,7 +24,7 @@
 | 12 | Fixed panel order (drag & drop) + z-index fix | ~98 310 | +3 687 |
 | 13 | Panel size customization (height, min/max width) | 98 987 | +677 |
 
-Reference: `docs/FEATHER_ICONS_USED_UNUSED.md` for icon usage.
+Reference: `docs/architecture/FEATHER_ICONS_USED_UNUSED.md` for icon usage.
 
 ---
 

@@ -47,19 +47,19 @@ import {
  */
 
 const StatusControls = () => {
-    const { status, message, alarmCode, errorCode, streamStatus } =
+    const { status, message, alarmCode, errorCode, streamStatus, mpgMode } =
         useTargetContext()
     if (!useUiContextFn.getValue("showstatuspanel")) return null
     return (
         <Fragment>
             {status.state && (
                 <div class="status-ctrls">
-                    <div
-                        class="extra-control mt-1 tooltip tooltip-bottom"
-                        data-tooltip={T("CN34")}
-                    >
+                    <div class="extra-control mt-1">
+                        {/* tooltip on the state only, so it does not overlap
+                            the MPG one */}
                         <div
-                            class={`extra-control-header big-text ${
+                            data-tooltip={T("CN34")}
+                            class={`extra-control-header big-text tooltip tooltip-bottom ${
                                 status.state == "Alarm" ||
                                 status.state == "Error"
                                     ? "text-light bg-error"
@@ -73,6 +73,15 @@ const StatusControls = () => {
                         >
                             {T(status.state)}
                         </div>
+                        {/* grblHAL only: the MPG pendant has control */}
+                        {mpgMode && (
+                            <div
+                                class="extra-control-value text-light bg-warning tooltip tooltip-bottom"
+                                data-tooltip={T("CN133")}
+                            >
+                                {T("CN135")}
+                            </div>
+                        )}
                         {streamStatus.status && (
                             <div class="extra-control-value">
                                 {T(streamStatus.status)}

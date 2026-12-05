@@ -66,7 +66,7 @@ const {
 
 //optional: the web resources (default document, preferences.json, themes,
 //...) live in a web subdir (e.g. grblHAL HostPath "/www"); the /files API
-//itself uses absolute FS paths - see docs/hostpath_files_api.md.
+//itself uses absolute FS paths - see docs/architecture/hostpath_files_api.md.
 //Exported by the target config, overridable via WEBROOT (normalized above)
 const webRoot = process.env.WEBROOT || targetWebRoot
 //a root= override on a target without prepared fixtures should still work:
@@ -327,7 +327,7 @@ app.all("/files", function (req, res) {
     if (noFlash) return res.status(400).send("No flash filesystem")
     let mypath = req.query.path
     let url = req.originalUrl
-    //All paths are absolute FS paths (docs/hostpath_files_api.md): the
+    //All paths are absolute FS paths (docs/architecture/hostpath_files_api.md): the
     //Files panel shows the real root "/", and web resources are reached
     //under the host path ("/www/themes/...")
     const filesBase = path.join(serverpath + "Flash")

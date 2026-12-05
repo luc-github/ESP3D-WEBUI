@@ -36,7 +36,7 @@ import { restartdelay } from "../targets"
  * Local const
  *
  */
-const ConnectionContainer = () => {
+const ConnectionContainer = ({ processing }) => {
     const { connection } = useUiContext()
     const { connectionSettings } = useSettingsContext()
     const timerCtrl = useRef()
@@ -45,6 +45,50 @@ const ConnectionContainer = () => {
     let contentTitle
     let contentAction
     let intervalTimer = 0
+
+    const renderScreen = (extraClass = "") => (
+        <div class={`empty fullscreen ${extraClass}`}>
+            <div class="centered text-primary">
+                <div class="empty-icon">
+                    <div class="d-flex p-centered empty-content">
+                        <AppLogo />
+                        <Minus size="50px" class="hide-low" />
+                        {contentIcon}
+                        <Minus size="50px" class="hide-low" />
+                        <HardDrive size="50px" />
+                    </div>
+                </div>
+                <div class="empty-title h5">{contentTitle}</div>
+                <div class="empty-subtitle">{contentSubtitle}</div>
+                <div class="empty-action">{contentAction}</div>
+            </div>
+        </div>
+    )
+
+    //firmware query ongoing: shown on top of the (locked) main UI
+    if (processing) {
+        contentTitle = T("S102") //"Processing..."
+        contentIcon = (
+            <div class="d-inline-block content-icon">
+                <Loading large />
+            </div>
+        )
+        contentSubtitle = T("S60") //"Please wait..."
+        contentAction = connection.busyState.onCancel ? (
+            <button
+                class="btn"
+                onClick={() => {
+                    useUiContextFn.haptic()
+                    connection.busyState.onCancel()
+                }}
+            >
+                {T("S28")}
+            </button>
+        ) : (
+            ""
+        )
+        return renderScreen("processing-overlay")
+    }
 
     if (
         !connection.connectionState.connected ||
@@ -211,24 +255,7 @@ const ConnectionContainer = () => {
                 contentSubtitle = T("S60")
                 contentAction = ""
         }
-        return (
-            <div class="empty fullscreen">
-                <div class="centered text-primary">
-                    <div class="empty-icon">
-                        <div class="d-flex p-centered empty-content">
-                            <AppLogo />
-                            <Minus size="50px" class="hide-low" />
-                            {contentIcon}
-                            <Minus size="50px" class="hide-low" />
-                            <HardDrive size="50px" />
-                        </div>
-                    </div>
-                    <div class="empty-title h5">{contentTitle}</div>
-                    <div class="empty-subtitle">{contentSubtitle}</div>
-                    <div class="empty-action">{contentAction}</div>
-                </div>
-            </div>
-        )
+        return renderScreen()
     }
 }
 

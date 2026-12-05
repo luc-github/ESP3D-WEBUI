@@ -54,6 +54,8 @@ const UiContextProvider = ({ children }) => {
         page: "connecting",
     })
     const [uiSetup, setUiSetup] = useState(false)
+    //ongoing firmware query locking the UI: null or { onCancel }
+    const [busyState, setBusyState] = useState(null)
     const toastsRef = useRef(toasts)
     toastsRef.current = toasts
     const notificationsRef = useRef(notifications)
@@ -279,6 +281,7 @@ const UiContextProvider = ({ children }) => {
     }
 
     useUiContextFn.haptic = haptic
+    useUiContextFn.setBusy = setBusyState
 
     const initAudio = () => {
         if (typeof window.AudioContext !== "undefined") {
@@ -401,6 +404,7 @@ const UiContextProvider = ({ children }) => {
         connection: {
             connectionState,
             setConnectionState,
+            busyState,
         },
 
         dialogs: {

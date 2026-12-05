@@ -63,7 +63,7 @@ These fields follow the same syntax as theme and extension manifests (segment-by
 | `3.*` | Any 3.x version |
 | `3.1.*` | Any 3.1.x version |
 
-**Language packs are never rejected** based on these fields — they are loaded regardless. The values are informational only (displayed in `docs/languages.md` via `npm run list-languages`).
+**Language packs are never rejected** based on these fields — they are loaded regardless. The values are informational only (displayed in `docs/api/languages.md` via `npm run list-languages`).
 
 ---
 
@@ -212,13 +212,13 @@ Currently:
 
 ## Language codes and names
 
-See **docs/languages.md** for the table of language codes and names. To regenerate it from the packs:
+See **docs/api/languages.md** for the table of language codes and names. To regenerate it from the packs:
 
 ```bash
 npm run list-languages
 ```
 
-(Optional: pass an output path, e.g. `node config/list-languages.js docs/languages.md`.)
+(Optional: pass an output path, e.g. `node config/list-languages.js docs/api/languages.md`.)
 
 ## Generate all language packs at once
 
