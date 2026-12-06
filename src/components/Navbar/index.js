@@ -194,7 +194,7 @@ const Navbar = () => {
                                         href == "/about"
                                             ? "navbar-brand logo no-box "
                                             : connectionSettings.current
-                                                    .FWTarget == 0 &&
+                                                    .FWTargetID == 0 &&
                                                 href == "/dashboard"
                                               ? "d-none"
                                               : "btn btn-link no-box feather-icon-container"

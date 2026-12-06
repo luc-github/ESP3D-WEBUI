@@ -270,6 +270,8 @@
     "S278": "Variable: $",
     "S279": "Commands variables",
     "S280": "Click a name to insert it in the command line",
+    "S281": "Unsupported",
+    "S282": "extension %s not compatible (no valid manifest)",
     "btn+X": "X+",
     "btn-X": "X-",
     "btnHX": "Home X",

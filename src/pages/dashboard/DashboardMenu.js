@@ -224,7 +224,7 @@ const DashboardMenu = ({
                         </a>
                     </li>
                     {uisettings.getValue("showmachinesettings") &&
-                        connectionSettings.current.FWTarget != 0 && (
+                        connectionSettings.current.FWTargetID != 0 && (
                             <li class="menu-item">
                                 <a
                                     class="menu-entry feather-icon-container"

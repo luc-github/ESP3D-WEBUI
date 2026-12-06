@@ -17,9 +17,18 @@ ScanExtensions.js - ESP3D WebUI component file
 
 import { Fragment, h } from "preact"
 import { useState, useEffect, useCallback, useRef } from "preact/hooks"
-import { useUiContext, useSettingsContextFn, useUiContextFn } from "../../contexts"
+import {
+    useUiContext,
+    useSettingsContextFn,
+    useUiContextFn,
+} from "../../contexts"
 import { useHttpQueue } from "../../hooks"
-import { espHttpURL, parseEmbeddedManifest, isExtensionCompatible, decompressGzipToText } from "../Helpers"
+import {
+    espHttpURL,
+    parseEmbeddedManifest,
+    isExtensionCompatible,
+    decompressGzipToText,
+} from "../Helpers"
 import { T } from "../Translations"
 import Loading from "./Loading"
 import { CheckCircle, PlusCircle, XCircle } from "preact-feather"
@@ -51,9 +60,20 @@ const parseAndFilter = (result, pathPrefix) => {
             .map((e) => {
                 const isDir = e.size == -1
                 const basePath = pathPrefix ? pathPrefix + e.name : e.name
-                const path = isDir ? basePath + "/" + e.name + ".html" : basePath
-                const displayName = e.name.replace(/^esp3dext-/i, "").replace(/\.html(?:\.gz)?$/i, "")
-                return { id: path, path, name: displayName, displayName: null, status: "loading", isDir }
+                const path = isDir
+                    ? basePath + "/" + e.name + ".html"
+                    : basePath
+                const displayName = e.name
+                    .replace(/^esp3dext-/i, "")
+                    .replace(/\.html(?:\.gz)?$/i, "")
+                return {
+                    id: path,
+                    path,
+                    name: displayName,
+                    displayName: null,
+                    status: "loading",
+                    isDir,
+                }
             })
         return { items, pathError }
     } catch (_) {
@@ -61,7 +81,13 @@ const parseAndFilter = (result, pathPrefix) => {
     }
 }
 
-const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = [], addSelectedRef }) => {
+const ScanExtensionsList = ({
+    id,
+    refreshfn,
+    extensionCheckConfig,
+    addedPaths = [],
+    addSelectedRef,
+}) => {
     const { modals, toasts } = useUiContext()
     const [extensionsList, setExtensionsList] = useState([])
     const [isLoading, setIsLoading] = useState(true)
@@ -69,7 +95,8 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
     const { createNewRequest } = useHttpQueue()
 
     const displayStatus = (e) => {
-        if (e.status === "ok" && (addedPaths || []).includes(e.path)) return "installed"
+        if (e.status === "ok" && (addedPaths || []).includes(e.path))
+            return "installed"
         return e.status
     }
 
@@ -86,78 +113,130 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
     const manifestUpdatesRef = useRef({})
     const manifestPendingRef = useRef(0)
 
-    const fetchManifestsForItems = useCallback((items) => {
-        if (!items.length) return
-        const baseUrl = useSettingsContextFn.getValue("HostDownloadPath") || ""
-        manifestUpdatesRef.current = {}
-        manifestPendingRef.current = items.length
-        const flushManifestUpdates = () => {
-            if (manifestPendingRef.current !== 0) return
-            const updates = manifestUpdatesRef.current
-            setExtensionsList((prev) =>
-                prev.map((x) => (updates[x.id] ? { ...x, ...updates[x.id] } : x))
-            )
-        }
-        items.forEach((ext) => {
-            const isGz = !ext.isDir && (ext.path.endsWith(".html.gz") || ext.path.endsWith(".htm.gz"))
-            const entry = ext.isDir || ext.path.endsWith(".html") || ext.path.endsWith(".htm") || isGz
-                ? ext.path
-                : ext.path + "/index.html"
-            const url = (baseUrl + (baseUrl.endsWith("/") ? "" : "/") + entry).replace(/\/+/g, "/")
-            const requestId = isGz ? "download-manifest-" + ext.id : undefined
-            const finalize = (manifest) => {
-                const compatible = extensionCheckConfig
-                    ? isExtensionCompatible(manifest, extensionCheckConfig)
-                    : !!manifest
-                manifestUpdatesRef.current[ext.id] = {
-                    status: compatible ? "ok" : "incompatible",
-                    displayName: manifest?.name ?? null,
-                    supportedVersion: manifest?.supportedVersion ?? null,
-                    targetSystem: manifest?.targetSystem ?? null,
-                    icon: manifest?.icon ?? "Package",
-                }
-                manifestPendingRef.current -= 1
-                flushManifestUpdates()
+    const fetchManifestsForItems = useCallback(
+        (items) => {
+            if (!items.length) return
+            const baseUrl =
+                useSettingsContextFn.getValue("HostDownloadPath") || ""
+            manifestUpdatesRef.current = {}
+            manifestPendingRef.current = items.length
+            const flushManifestUpdates = () => {
+                if (manifestPendingRef.current !== 0) return
+                const updates = manifestUpdatesRef.current
+                setExtensionsList((prev) =>
+                    prev.map((x) =>
+                        updates[x.id] ? { ...x, ...updates[x.id] } : x
+                    )
+                )
             }
-            const applyManifest = (text) => {
-                const manifest = parseEmbeddedManifest(typeof text === "string" ? text : "")
-                if (manifest) {
-                    finalize(manifest)
-                    return
-                }
-                const sidecarEntry = entry.replace(/\.html(?:\.gz)?$/i, ".json")
-                const sidecarUrl = (baseUrl + (baseUrl.endsWith("/") ? "" : "/") + sidecarEntry).replace(/\/+/g, "/")
-                createNewRequest(espHttpURL(sidecarUrl), { method: "GET" }, {
-                    onSuccess: (jsonResult) => {
-                        let sidecarManifest = null
-                        try { sidecarManifest = JSON.parse(typeof jsonResult === "string" ? jsonResult : "") } catch (_) {}
-                        finalize(sidecarManifest)
-                    },
-                    onFail: () => finalize(null),
-                })
-            }
-            createNewRequest(espHttpURL(url), { method: "GET", id: requestId }, {
-                onSuccess: (result) => {
-                    if (isGz && result && typeof result.stream === "function") {
-                        decompressGzipToText(result)
-                            .then(applyManifest)
-                            .catch(() => {
-                                manifestUpdatesRef.current[ext.id] = { status: "error" }
-                                manifestPendingRef.current -= 1
-                                flushManifestUpdates()
-                            })
-                    } else {
-                        applyManifest(typeof result === "string" ? result : "")
+            items.forEach((ext) => {
+                const isGz =
+                    !ext.isDir &&
+                    (ext.path.endsWith(".html.gz") ||
+                        ext.path.endsWith(".htm.gz"))
+                const entry =
+                    ext.isDir ||
+                    ext.path.endsWith(".html") ||
+                    ext.path.endsWith(".htm") ||
+                    isGz
+                        ? ext.path
+                        : ext.path + "/index.html"
+                const url = (
+                    baseUrl +
+                    (baseUrl.endsWith("/") ? "" : "/") +
+                    entry
+                ).replace(/\/+/g, "/")
+                const requestId = isGz
+                    ? "download-manifest-" + ext.id
+                    : undefined
+                const finalize = (manifest) => {
+                    const compatible = extensionCheckConfig
+                        ? isExtensionCompatible(manifest, extensionCheckConfig)
+                        : !!manifest
+                    manifestUpdatesRef.current[ext.id] = {
+                        status: compatible ? "ok" : "incompatible",
+                        displayName: manifest?.name ?? null,
+                        supportedVersion: manifest?.supportedVersion ?? null,
+                        targetSystem: manifest?.targetSystem ?? null,
+                        icon: manifest?.icon ?? "Package",
                     }
-                },
-                onFail: () => {
-                    manifestUpdatesRef.current[ext.id] = { status: "error" }
                     manifestPendingRef.current -= 1
                     flushManifestUpdates()
-                },
+                }
+                const applyManifest = (text) => {
+                    const manifest = parseEmbeddedManifest(
+                        typeof text === "string" ? text : ""
+                    )
+                    if (manifest) {
+                        finalize(manifest)
+                        return
+                    }
+                    const sidecarEntry = entry.replace(
+                        /\.html(?:\.gz)?$/i,
+                        ".json"
+                    )
+                    const sidecarUrl = (
+                        baseUrl +
+                        (baseUrl.endsWith("/") ? "" : "/") +
+                        sidecarEntry
+                    ).replace(/\/+/g, "/")
+                    createNewRequest(
+                        espHttpURL(sidecarUrl),
+                        { method: "GET" },
+                        {
+                            onSuccess: (jsonResult) => {
+                                let sidecarManifest = null
+                                try {
+                                    sidecarManifest = JSON.parse(
+                                        typeof jsonResult === "string"
+                                            ? jsonResult
+                                            : ""
+                                    )
+                                } catch (_) {}
+                                finalize(sidecarManifest)
+                            },
+                            onFail: () => finalize(null),
+                        }
+                    )
+                }
+                createNewRequest(
+                    espHttpURL(url),
+                    { method: "GET", id: requestId },
+                    {
+                        onSuccess: (result) => {
+                            if (
+                                isGz &&
+                                result &&
+                                typeof result.stream === "function"
+                            ) {
+                                decompressGzipToText(result)
+                                    .then(applyManifest)
+                                    .catch(() => {
+                                        manifestUpdatesRef.current[ext.id] = {
+                                            status: "error",
+                                        }
+                                        manifestPendingRef.current -= 1
+                                        flushManifestUpdates()
+                                    })
+                            } else {
+                                applyManifest(
+                                    typeof result === "string" ? result : ""
+                                )
+                            }
+                        },
+                        onFail: () => {
+                            manifestUpdatesRef.current[ext.id] = {
+                                status: "error",
+                            }
+                            manifestPendingRef.current -= 1
+                            flushManifestUpdates()
+                        },
+                    }
+                )
             })
-        })
-    }, [createNewRequest, extensionCheckConfig])
+        },
+        [createNewRequest, extensionCheckConfig]
+    )
 
     const scanExtensions = () => {
         setIsLoading(true)
@@ -170,29 +249,49 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
         const rootPath = base + "/"
 
         createNewRequest(
-            espHttpURL(useSettingsContextFn.getValue("HostTarget"), { path: extensionsPath }),
+            espHttpURL(useSettingsContextFn.getValue("HostTarget"), {
+                path: extensionsPath,
+            }),
             { method: "GET" },
             {
                 onSuccess: (result) => {
-                    const { items, pathError } = parseAndFilter(result, "extensions/")
+                    const { items, pathError } = parseAndFilter(
+                        result,
+                        "extensions/"
+                    )
                     if (pathError && items.length === 0) {
                         // Production: 200 but path does not exist → try root listing
                         createNewRequest(
-                            espHttpURL(useSettingsContextFn.getValue("HostTarget"), { path: rootPath }),
+                            espHttpURL(
+                                useSettingsContextFn.getValue("HostTarget"),
+                                { path: rootPath }
+                            ),
                             { method: "GET" },
                             {
                                 onSuccess: (rootResult) => {
                                     setIsLoading(false)
-                                    const { items: rootItems, pathError: rootPathError } = parseAndFilter(rootResult, "")
+                                    const {
+                                        items: rootItems,
+                                        pathError: rootPathError,
+                                    } = parseAndFilter(rootResult, "")
                                     setExtensionsList(rootItems)
-                                    setSelectedIds(new Set(rootItems.map((e) => e.id)))
-                                    if (rootItems.length) fetchManifestsForItems(rootItems)
+                                    setSelectedIds(
+                                        new Set(rootItems.map((e) => e.id))
+                                    )
+                                    if (rootItems.length)
+                                        fetchManifestsForItems(rootItems)
                                     if (rootPathError && rootItems.length === 0)
-                                        toasts.addToast({ content: rootPathError, type: "error" })
+                                        toasts.addToast({
+                                            content: rootPathError,
+                                            type: "error",
+                                        })
                                 },
                                 onFail: (error) => {
                                     setIsLoading(false)
-                                    toasts.addToast({ content: error, type: "error" })
+                                    toasts.addToast({
+                                        content: error,
+                                        type: "error",
+                                    })
                                     setExtensionsList([])
                                 },
                             }
@@ -206,21 +305,36 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
                 },
                 onFail: () => {
                     createNewRequest(
-                        espHttpURL(useSettingsContextFn.getValue("HostTarget"), { path: rootPath }),
+                        espHttpURL(
+                            useSettingsContextFn.getValue("HostTarget"),
+                            { path: rootPath }
+                        ),
                         { method: "GET" },
                         {
                             onSuccess: (rootResult) => {
                                 setIsLoading(false)
-                                const { items: rootItems, pathError: rootPathError } = parseAndFilter(rootResult, "")
+                                const {
+                                    items: rootItems,
+                                    pathError: rootPathError,
+                                } = parseAndFilter(rootResult, "")
                                 setExtensionsList(rootItems)
-                                setSelectedIds(new Set(rootItems.map((e) => e.id)))
-                                if (rootItems.length) fetchManifestsForItems(rootItems)
+                                setSelectedIds(
+                                    new Set(rootItems.map((e) => e.id))
+                                )
+                                if (rootItems.length)
+                                    fetchManifestsForItems(rootItems)
                                 if (rootPathError && rootItems.length === 0)
-                                    toasts.addToast({ content: rootPathError, type: "error" })
+                                    toasts.addToast({
+                                        content: rootPathError,
+                                        type: "error",
+                                    })
                             },
                             onFail: (error) => {
                                 setIsLoading(false)
-                                toasts.addToast({ content: error, type: "error" })
+                                toasts.addToast({
+                                    content: error,
+                                    type: "error",
+                                })
                                 setExtensionsList([])
                             },
                         }
@@ -239,14 +353,21 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
         const status = displayStatus(e)
         if (status === "loading") return <span class="text-gray">—</span>
         const cell = (className, label, Icon) => (
-            <div class={className} style="display:flex; flex-direction:column; align-items:center; gap:0.15rem;">
+            <div
+                class={className}
+                style="display:flex; flex-direction:column; align-items:center; gap:0.15rem;"
+            >
                 <span>{label}</span>
-                <span class="feather-icon-container"><Icon size={16} /></span>
+                <span class="feather-icon-container">
+                    <Icon size={16} />
+                </span>
             </div>
         )
-        if (status === "installed") return cell("text-success", T("S248"), CheckCircle)
+        if (status === "installed")
+            return cell("text-success", T("S248"), CheckCircle)
         if (status === "ok") return cell("text-warning", T("S250"), PlusCircle)
-        if (status === "incompatible") return cell("text-error", "Unsupported", XCircle)
+        if (status === "incompatible")
+            return cell("text-error", T("S281"), XCircle)
         return cell("text-gray", T("S249"), XCircle)
     }
 
@@ -263,58 +384,70 @@ const ScanExtensionsList = ({ id, refreshfn, extensionCheckConfig, addedPaths = 
         <Fragment>
             {isLoading && <Loading />}
             {!isLoading && (
-            <div class="form-group" data-extra="extensions">
-                <table class="table">
-                    <thead class="hide-low">
-                        <tr>
-                            <th style="width:2rem;" />
-                            <th>{T("S121")}</th>
-                            <th style="text-align:center;">{T("S129")}</th>
-                            <th style="text-align:center;">{T("S255")}</th>
-                            <th style="text-align:center;">{T("system")}</th>
-                            <th style="text-align:center;">{T("S247")}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {extensionsList.length === 0 ? (
+                <div class="form-group" data-extra="extensions">
+                    <table class="table">
+                        <thead class="hide-low">
                             <tr>
-                                <td colspan="6" class="text-gray">
-                                    —
-                                </td>
+                                <th style="width:2rem;" />
+                                <th>{T("S121")}</th>
+                                <th style="text-align:center;">{T("S129")}</th>
+                                <th style="text-align:center;">{T("S255")}</th>
+                                <th style="text-align:center;">
+                                    {T("system")}
+                                </th>
+                                <th style="text-align:center;">{T("S247")}</th>
                             </tr>
-                        ) : (
-                            extensionsList.map((e) => {
-                                const status = displayStatus(e)
-                                const showCheckbox = status === "ok"
-                                return (
-                                    <tr key={e.id}>
-                                        <td>
-                                            {showCheckbox ? (
-                                                <input
-                                                    type="checkbox"
-                                                    class="form-checkbox"
-                                                    checked={selectedIds.has(e.id)}
-                                                    onChange={() => {
-                                                        useUiContextFn.haptic()
-                                                        toggleSelected(e.id)
-                                                    }}
-                                                />
-                                            ) : (
-                                                <span />
-                                            )}
-                                        </td>
-                                        <td>{e.name}</td>
-                                        <td style="text-align:center;">{e.displayName || "—"}</td>
-                                        <td style="text-align:center;">{e.supportedVersion ?? "—"}</td>
-                                        <td style="text-align:center;">{e.targetSystem ?? "—"}</td>
-                                        <td style="text-align:center;">{statusContent(e)}</td>
-                                    </tr>
-                                )
-                            })
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            {extensionsList.length === 0 ? (
+                                <tr>
+                                    <td colspan="6" class="text-gray">
+                                        —
+                                    </td>
+                                </tr>
+                            ) : (
+                                extensionsList.map((e) => {
+                                    const status = displayStatus(e)
+                                    const showCheckbox = status === "ok"
+                                    return (
+                                        <tr key={e.id}>
+                                            <td>
+                                                {showCheckbox ? (
+                                                    <input
+                                                        type="checkbox"
+                                                        class="form-checkbox"
+                                                        checked={selectedIds.has(
+                                                            e.id
+                                                        )}
+                                                        onChange={() => {
+                                                            useUiContextFn.haptic()
+                                                            toggleSelected(e.id)
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <span />
+                                                )}
+                                            </td>
+                                            <td>{e.name}</td>
+                                            <td style="text-align:center;">
+                                                {e.displayName || "—"}
+                                            </td>
+                                            <td style="text-align:center;">
+                                                {e.supportedVersion ?? "—"}
+                                            </td>
+                                            <td style="text-align:center;">
+                                                {e.targetSystem ?? "—"}
+                                            </td>
+                                            <td style="text-align:center;">
+                                                {statusContent(e)}
+                                            </td>
+                                        </tr>
+                                    )
+                                })
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             )}
         </Fragment>
     )

@@ -273,13 +273,10 @@ const createExtensionBridge = ({
                                 label={T(fieldData.label)}
                             >
                                 {Object.keys(fieldData.value).map((subData) => {
-                                    const subFieldData = fieldData.value[subData]
-                                    const {
-                                        label,
-                                        initial,
-                                        type,
-                                        ...rest
-                                    } = subFieldData
+                                    const subFieldData =
+                                        fieldData.value[subData]
+                                    const { label, initial, type, ...rest } =
+                                        subFieldData
                                     return (
                                         <Field
                                             label={T(subFieldData.label)}
@@ -479,7 +476,9 @@ const createExtensionBridge = ({
                     interfaceSettings.current.extensions &&
                     interfaceSettings.current.extensions[data.name]
                 ) {
-                    response = clone(interfaceSettings.current.extensions[data.name])
+                    response = clone(
+                        interfaceSettings.current.extensions[data.name]
+                    )
                 } else {
                     //string on purpose: historical shape of the empty answer
                     response = "{}"
@@ -514,7 +513,7 @@ const createExtensionBridge = ({
         dispatchToExtensions(
             "icon",
             {
-                response: iconSvgString.replaceAll("\"", "'"),
+                response: iconSvgString.replaceAll('"', "'"),
                 initiator: data,
             },
             data.id
@@ -552,9 +551,15 @@ const createExtensionBridge = ({
                 noDispatch: data.noDispatch,
             }
             //TODO add support for additional POST arguments if needed
+            //full name = path + "/" + filename, as the Files panel does (filesTransfer.js)
+            const uploadPath = data.path || ""
+            const fullName =
+                uploadPath +
+                (uploadPath.endsWith("/") ? "" : "/") +
+                data.filename
             formData.append("path", data.path)
-            formData.append(data.filename + "S", data.size)
-            formData.append("myfiles", file, data.filename)
+            formData.append(fullName + "S", data.size)
+            formData.append("myfiles", file, fullName)
             proxyRequest(
                 "upload",
                 data,
@@ -588,9 +593,7 @@ const createExtensionBridge = ({
             dispatchToExtensions(
                 "translate",
                 {
-                    response: data.all
-                        ? baseLangRessource
-                        : T(data.content),
+                    response: data.all ? baseLangRessource : T(data.content),
                     initiator: data,
                 },
                 data.id

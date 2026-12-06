@@ -3,14 +3,10 @@ name: build-ci
 on:
   push:
     branches:
-      - '2.1'
-      - '3.0'
-      - '3.1'
+      - '3.X'
   pull_request:
     branches:
-      - '2.1'
-      - '3.0'
-      - '3.1'
+      - '3.X'
 
 jobs:
   build:
@@ -18,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '16.x'
+          node-version: '24.x'
       - name: Install libraries
         id: setuptools
         run: npm install

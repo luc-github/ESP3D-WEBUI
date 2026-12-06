@@ -272,7 +272,7 @@ const useSettings = () => {
                         return
                     }
 
-                    if (jsonResult.FWTarget == 0) {
+                    if (connectionSettings.current.FWTargetID == 0) {
                         setActiveRoute("/settings")
                         defaultRoute.current = "/settings"
                     } else {

@@ -67,7 +67,7 @@ const TabBar = () => {
                         <li class="tab-item">
                             <Link
                                 className={
-                                    connectionSettings.current.FWTarget == 0 &&
+                                    connectionSettings.current.FWTargetID == 0 &&
                                     href == "/settings/machine"
                                         ? "d-none"
                                         : "btn btn-link no-box feather-icon-container"

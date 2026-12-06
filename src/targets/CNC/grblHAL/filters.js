@@ -439,7 +439,7 @@ const getGrblSetting = (str) => {
 //
 // Axes: [AXS:<n>:<letters>] in $I+ (real axis names, enabled axes) and
 // $376 rotary axes bitfield (bit k = axis index 3+k, only with > 3 axes).
-// See esp3d.io/esp3d-starlight/docs/cnc_units_reference.md
+// See esp3d.io/esp3d-starlight/docs/references/cnc_units_reference.md
 // $701 "Rotary options" (bit 1: no x25.4 on F of rotary moves when the
 // MODAL unit is G20), only with > 3 axes, null if unknown
 const axesInfo = { letters: null, rotaryMask: null, rotaryOptions: null }

@@ -61,8 +61,8 @@ const defaultPreferences = mergeJSON(
     expandShortKeys(defaultPreferencesSubTarget)
 )
 
-const webUiUrl = "https://github.com/luc-github/ESP3D-WEBUI/tree/3.0"
-const webUIVersion = "3.0"
+const webUiUrl = "https://github.com/luc-github/ESP3D-WEBUI/tree/3.X"
+const webUIVersion = "3.2.0"
 
 export {
     MachineSettings,
