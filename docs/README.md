@@ -1,6 +1,6 @@
 # ESP3D-WEBUI documentation
 
-The documentation of **this branch**: it describes the code of this branch and is updated in the same commit as the code it describes. Written in English (two documents still in French, under `ongoing_reflection/`).
+The documentation of **this branch**: it describes the code of this branch and is updated in the same commit as the code it describes. Written in English (two drafts still in French, under `ongoing_reflection/`; `archives/` is not checked).
 
 | Folder | Content |
 |---|---|

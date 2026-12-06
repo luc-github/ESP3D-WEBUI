@@ -749,6 +749,27 @@ This one is used to select a value from a drop list
    - "help" (optionnal) a string with a help text in tooltip
    - "depend" (optionnal) to show or hide a field based on the value of another field
 
+8. "button":
+It shows a button that runs an action of the interface tab (e.g. the extensions scan)
+   - "id" (mandatory)
+   - "type" (mandatory)
+   - "text" (mandatory) the button text or the reference of translated id
+   - "action" (mandatory) the action name, e.g. `scanExtensions`
+   - "icon" (optionnal) a Feather icon name
+   - "depend" (optionnal) to show or hide a field based on the value of another field
+
+   Example (`src/targets/preferences.json`):
+   ```json
+   {
+       "id": "scanextensions",
+       "type": "button",
+       "text": "S237",
+       "action": "scanExtensions",
+       "icon": "Search",
+       "depend": [{ "id": "showextracontents", "value": true }]
+   }
+   ```
+
 ### The depend parameter
 
 The depend parameter is used to show or hide a field based on the value of another field or another setting
@@ -839,6 +860,7 @@ The jog step distances of the Jog panels are set by text lists (see "separator")
 | CNC | `jogdistances` (X and Y) | `mm;100;50;10;1;0.1;in;1;0.5;0.1;0.01;0.001` | `mm` and `in` tags start the list used for each work unit, values without tag are mm |
 | CNC | `jogdistancesz` (Z) | `mm;10;1;0.1;0.01;in;0.5;0.1;0.01;0.001` | same format |
 | CNC | `jogdistancesabc` (A, B, C) | `90;45;10;1;0.1` | degrees for rotary axes, not converted by G20 |
+| Sand table | `jogdistances`, `jogdistancesz`, `jogdistancesabc` | same as CNC | same as CNC (`SandTable/GRBL/preferences.json:96-121`) |
 
 If a saved 3D printer list has not exactly 4 different values, the default list is used.
 

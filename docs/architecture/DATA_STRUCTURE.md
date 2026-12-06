@@ -4,7 +4,7 @@ This document describes the general structure of main objects used in the WebUI 
 
 **Last aligned with code:** Context tree and contexts summary were verified against `src/components/App/index.js`, `src/contexts/*.js`, and `src/targets/` (no TranslationsContextProvider; ContainerHelper wraps Modal + Toasts).
 
-**Source:** The reference is **datastructure.txt** (converted from data structure.odt), now in plain text and readable. Place it in **docs/** (e.g. `docs/datastructure.txt`) and keep this .md in sync when the structure evolves.
+**Source:** this file and the code. Keep it in sync when the structure evolves.
 
 ## Main structures (overview)
 
@@ -12,7 +12,7 @@ This document describes the general structure of main objects used in the WebUI 
 - **Application preferences** — In code; define how each setting is displayed and validated (see `src/targets/*/preferences.json` and **docs/api/preferences.md**).
 - **Connection / capabilities** — ESP800 and related responses; structure may vary by firmware (reference: esp3d.io or firmware docs).
 
-*(Add sections below from datastructure.txt when needed: e.g. connection object, panel state, file list format.)*
+*(Add sections below when needed: e.g. connection object, panel state, file list format.)*
 
 ---
 

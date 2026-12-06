@@ -40,12 +40,12 @@ flowchart LR
     Purge["PurgeCSSPlugin"]
     InlineJS["HtmlInlineScriptPlugin"]
     InlineCSS["HTMLInlineCSSWebpackPlugin"]
-    Gzip["Compression → .gz"]
+    Gzip["Compression → .gz (Zopfli) + .br (Brotli)"]
     BuildJS --> InlineJS
     BuildCSS --> InlineCSS
     InlineJS --> Gzip
     InlineCSS --> Gzip
-    Gzip --> Dist["dist/TARGET/SUBTARGET/index.html.gz"]
+    Gzip --> Dist["dist/TARGET/SUBTARGET/index.html.gz + index.html.br"]
   end
 
   env --> dev
@@ -64,8 +64,8 @@ flowchart TD
   F --> G["PurgeCSSPlugin"]
   G --> H["Inline JS + CSS into index.html"]
   H --> I["TerserPlugin + HtmlMinimizerPlugin"]
-  I --> J["Compression → index.html.gz"]
-  J --> K["dist/<target>/<subtarget>/index.html.gz"]
+  I --> J["Compression → index.html.gz (Zopfli) + index.html.br (Brotli)"]
+  J --> K["dist/<target>/<subtarget>/index.html.gz + index.html.br"]
 ```
 
 ### Test server and dev session
@@ -149,7 +149,7 @@ The app imports from `TargetDir` and `SubTargetDir`, so the bundle only includes
 | File | Role |
 |------|------|
 | **webpack.dev.js** | Development build: dev server (port 8088), proxy to test server (8080), source maps, CSS extracted to `[name].css`, no minification. |
-| **webpack.prod.js** | Production build: minify, PurgeCSS, inline JS/CSS into HTML, gzip to `dist/<target>/<subtarget>/index.html.gz`, optional bundle analyzer. |
+| **webpack.prod.js** | Production build: minify, PurgeCSS, inline JS/CSS into HTML, compress to `dist/<target>/<subtarget>/index.html.gz` (Zopfli gzip) and `index.html.br` (Brotli), optional bundle analyzer. |
 | **shrink-preferences-loader.js** | Webpack loader applied only to `preferences.json` under `src/targets/`. Shortens keys (e.g. `id`→`i`) to reduce bundle size. The runtime expands them via `src/components/Helpers/preferencesKeys.js`. |
 
 ### Development build (webpack.dev.js)
@@ -182,21 +182,25 @@ So: `npm run dev-printer-marlin` starts webpack-dev-server on 8088 and (via conc
    - `MiniCssExtractPlugin`: emit `[name].css`.
    - `HtmlWebpackPlugin`: one `index.html` with script/link tags.
    - `PurgeCSSPlugin`: scan `src/**/*.js`, `src/**/*.jsx`, `src/index.html`; safelist tooltip, modal, dropdown, toast, etc.
-   - If **ANALYZE ≠ 1**: `HtmlInlineScriptPlugin` (inline all JS into `index.html`), `HTMLInlineCSSWebpackPlugin` (inline CSS), then `Compression` (gzip → `build/../dist/<target>/<subtarget>/index.html.gz`, delete non-gz HTML).
+   - If **ANALYZE ≠ 1**: `HtmlInlineScriptPlugin` (inline all JS into `index.html`), `HTMLInlineCSSWebpackPlugin` (inline CSS), then two `Compression` passes: Zopfli gzip (`@gfx/zopfli`, 15 iterations) → `build/../dist/<target>/<subtarget>/index.html.gz`, and Brotli level 11 → `.../index.html.br`. The uncompressed HTML is kept in `build/` (`deleteOriginalAssets: false`).
    - If **ANALYZE=1**: `BundleAnalyzerPlugin` only (no inlining/gzip), so the treemap shows the real main chunk.
 5. **Optimization**:
    - **TerserPlugin**: `drop_console: true`, `drop_debugger: true`.
    - **HtmlMinimizerPlugin**: minify HTML (collapse whitespace, minify CSS/JS).
 6. **Mode**: `production`.
 
-Result: a single file **dist/Printer3D/Marlin/index.html.gz** (or other target/subtarget) containing inlined, minified JS and CSS. No separate chunk files in deployment.
+Result: **dist/Printer3D/Marlin/index.html.gz** and **index.html.br** (or other target/subtarget), the same page with inlined, minified JS and CSS in two compressions. No separate chunk files in deployment.
 
 ### Scripts (package.json)
 
-- **Dev**: `dev-<system>-<firmware>` (e.g. `dev-printer-marlin`) → `node config/dev.js <Target> <Subtarget> [secure] [auth] [root=<subdir>]`, which runs `server` (nodemon `config/server.js`) and `front` (webpack serve with `webpack.dev.js`) under `concurrently`, plus Caddy in secure mode (see §2bis). `npm run dev` without arguments defaults to `Printer3D/Marlin`. npm forwards extra arguments directly (no `--` needed), and flags can be combined in any order, e.g. `npm run dev-cnc-grblhal secure auth root=www`:
+- **Dev**: `dev-<system>-<firmware>` (e.g. `dev-printer-marlin`) → `node config/dev.js <Target> <Subtarget> [secure] [auth] [root=<subdir>] [noflash] [nosd] [axes=<3..6>] [rotary=<axes>]`, which runs `server` (nodemon `config/server.js`) and `front` (webpack serve with `webpack.dev.js`) under `concurrently`, plus Caddy in secure mode (see §2bis). `npm run dev` without arguments defaults to `Printer3D/Marlin`. npm forwards extra arguments directly (no `--` needed), and flags can be combined in any order, e.g. `npm run dev-cnc-grblhal secure auth root=www`:
   - `secure`: HTTPS front via Caddy (see §2bis).
   - `auth`: enable authentication — sets `AUTH=1` for the mock and the target (login `admin`/`admin`; see §2ter).
   - `root=<subdir>`: override the target web root (HostPath), e.g. `root=www` simulates a `HostPath=/www` system — sets `WEBROOT` for the mock; the fixtures directory is created if missing.
+  - `noflash`: no flash file system, web files on the SD card.
+  - `nosd`: no SD card (with `noflash`: nothing stored).
+  - `axes=<3..6>`: CNC targets only, number of axes (X Y Z A B C).
+  - `rotary=<all|none|letters>`: grblHAL only, rotary axes reported in `$376` (default A B C), e.g. `axes=5 rotary=A`.
 - **Build**: `printer-marlin`, `cnc-grbl`, etc. → same env vars, `webpack --config config/webpack.prod.js`.
 - **Analyze**: `ANALYZE=1` with the same env and prod config to get the bundle treemap (no inlining). For a scriptable alternative (CI, grepping), `webpack --config config/webpack.prod.js --json=build/stats.json` writes the full module statistics without starting the analyzer server.
 
@@ -331,14 +335,14 @@ These ideas can make the simulator **smarter** and **more useful** for developme
 **Printer3D (Marlin, Repetier, etc.)**
 
 - **Stateful (priority)**:
-  - **Temperatures**: simulation de chauffe/refroidissement (déjà en place : `updateTemperature`, cibles M104/M140/M141, lecture M105). Important pour que l’UI reflète des courbes réalistes.
-  - **Position**: state partagé mis à jour par G0/G1, lu par M114 (déjà en place pour Marlin).
-- **Reste des commandes** : garder les réponses simulées existantes (M20, M115, M503, ESP*, etc.) ; pas besoin de tout rendre stateful.
+  - **Temperatures**: heating / cooling simulation (already in place: `updateTemperature`, targets M104/M140/M141, read by M105). Needed so the UI shows realistic curves.
+  - **Position**: shared state updated by G0/G1, read by M114 (already in place for Marlin).
+- **Other commands**: keep the existing canned answers (M20, M115, M503, ESP*, etc.); no need to make everything stateful.
 
 **CNC (GRBL, grblHAL)**
 
-- **Plus complexe** : le **status** (poll `?` ou équivalent) regroupe tout en une ligne : position (MPos, WCO), pins (Pn:), broche (M3/M4/M5), liquide de refroidissement (M7/M8/M9), etc. L’objectif est d’avoir un **état partagé** (position, broche on/off, coolant, pins) mis à jour par les commandes (G0/G1, M3/M4/M5, M7/M8/M9, etc.) et dont la **réponse status** est dérivée à chaque poll, pour que l’UI reste cohérente.
-- **Commandes ESP** (ESP800, ESP400, ESP401, ESP420, etc.) : conserver les réponses simulées actuelles (JSON / texte), comme pour Printer3D.
+- **More complex**: the **status** (poll `?` or equivalent) puts everything on one line: position (MPos, WCO), pins (Pn:), spindle (M3/M4/M5), coolant (M7/M8/M9), etc. The goal is a **shared state** (position, spindle on/off, coolant, pins) updated by the commands (G0/G1, M3/M4/M5, M7/M8/M9, etc.), from which the **status answer** is built at each poll, so the UI stays consistent.
+- **ESP commands** (ESP800, ESP400, ESP401, ESP420, etc.): keep the current canned answers (JSON / text), as for Printer3D.
 
 ### 3.1bis Compressed file preference (.br / .gz)
 

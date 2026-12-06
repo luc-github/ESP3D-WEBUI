@@ -117,7 +117,7 @@ the embedded page is served.
 
 | Request | Case A (HostPath `/`) | Case B, with flash (HostPath `/sd/www/`) | Case B, without flash (HostPath `/www/`) |
 |---|---|---|---|
-| Theme scan | `GET /files?path=/themes&action=list` | `GET /sdfiles?path=/sd/www/themes&action=list` | `GET /sdfiles?path=/www/themes&action=list` |
+| Theme scan (scanners send `path` only) | `GET /files?path=/themes` | `GET /sdfiles?path=/sd/www/themes` | `GET /sdfiles?path=/www/themes` |
 | Theme load | `GET /themes/theme-dark.gz` | `GET /sd/www/themes/theme-dark.gz` | `GET /www/themes/theme-dark.gz` |
 | Save `preferences.json` | `POST /files`, path `/` | `POST /sdfiles`, path `/sd/www/` | `POST /sdfiles`, path `/www/` |
 | SD panel: list `/parts` | `GET /sdfiles?path=/parts&action=list` | same | same |

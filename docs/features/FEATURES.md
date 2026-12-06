@@ -2,11 +2,15 @@
 
 This document lists supported features by target (3D Printer, CNC, Sand Table). **Last aligned with code:** Firmware/target list verified against `src/targets/` (Printer3D: Marlin, Marlin-embedded, Repetier, Smoothieware; CNC: GRBL, grblHAL; SandTable: GRBL).
 
-The full reference is **ESP3D-WebUI-features.xhtml** (converted from ESP3D-WebUI-features.xls), now readable; place it in **docs/** (e.g. `docs/ESP3D-WebUI-features.xhtml`) and complete or align this .md from it when needed.
+This file is the reference list; keep it aligned with the code.
 
 ## Global features
 
 -   **Panel size customization:** Panel height and min/max width (Settings → General) to adapt layout to screen and reduce scrollbars.
+-   Notifications panel
+-   Terminal verbose filters (starts with, ends with, contains, regex) and the "Commands variables" dialog
+-   Keyboard shortcuts (keymap)
+-   Polling commands
 -   Firmware update
 -   WebUI update
 -   List of enabled features / capabilities
@@ -16,10 +20,10 @@ The full reference is **ESP3D-WebUI-features.xhtml** (converted from ESP3D-WebUI
 -   Haptic feedback
 -   Audio feedback
 -   Terminal commands
--   Emergency stop
--   Plugins support
--   Themes support (CSS)
--   Language packs support
+-   Emergency stop / quick stop
+-   Extensions support (manifest, scan for extensions)
+-   Themes support (legacy CSS or JSON bundle with manifest)
+-   Language packs support (with RTL and fonts)
 -   Macro commands
 -   Local FS listing / content management
 -   External pages/panel support
@@ -62,7 +66,12 @@ The full reference is **ESP3D-WebUI-features.xhtml** (converted from ESP3D-WebUI
 -   Laser control
 -   Spindle control
 -   Status monitoring
--   Probing control / monitoring
+-   Probing control / monitoring (see [probe.md](probe.md))
+-   Overrides
+-   Tool change panel, grblHAL (see [toolchange.md](toolchange.md))
+-   grblHAL MPG mode detection
+-   Inch / mm work units and rotary axes (grblHAL `$376`)
+-   Configurable jog distances (per unit, and for rotary axes)
 -   Code streaming using ESP3D V3
 -   More to come…
 

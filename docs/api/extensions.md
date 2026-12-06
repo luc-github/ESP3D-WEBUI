@@ -49,7 +49,7 @@ Embed the manifest directly in the HTML as a `<script>` block — no extra file 
 </script>
 ```
 
-### External sidecar manifest (required for subdirectory, optional for flat files)
+### External sidecar manifest (optional fallback, flat files and subdirectories alike)
 
 Place a JSON file alongside the HTML with the same base name:
 
@@ -126,24 +126,20 @@ The manifest is a `<script type="application/json" id="esp3dext-manifest">` bloc
 
 | Field | Required | Description |
 |---|---|---|
-| `name` | yes | Display name shown in the extensions list |
-| `target` | yes | Placement: `panel`, `page`, or `content` |
-| `supportedVersion` | yes | WebUI version pattern, e.g. `3.*`, `3.1.*` |
-| `targetSystem` | yes | Target filter — see table below |
+| `name` | no | Display name shown in the extensions list (default: the file name without `esp3dext-` and `.html`) |
+| `target` | no | Informational, see below |
+| `supportedVersion` | yes, non-empty | WebUI version pattern, e.g. `3.*`, `3.2.*` |
+| `targetSystem` | yes, non-empty | Target filter — see table below (empty = incompatible) |
 | `owner` | no | Author name |
 | `version` | no | Extension version (semver) |
 | `github` | no | Repository or homepage URL |
 | `description` | no | Short description |
-| `icon` | no | Feather icon name (e.g. `Tool`, `Terminal`, `Camera`) — see icon list below |
-| `refreshtime` | no | Auto-refresh interval in ms for `camera`/`image` types (`0` = disabled) |
+| `icon` | no | Feather icon name (e.g. `Tool`, `Terminal`, `Camera`) — see icon list below; default `Package` |
+| `refreshtime` | no | Informational: not used for extensions |
 
-### `target` values
+### `target` and `refreshtime`
 
-| Value | Effect |
-|---|---|
-| `panel` | Added as a collapsible panel in the main area |
-| `page` | Added as a full-page tab |
-| `content` | Embedded as extra content |
+**Add selected** always creates the entry as a `panel`, refresh `0`, opened on start (`tabs/interface/index.js:388-397`); the manifest `target` and `refreshtime` are not read. The user can then change the output in **Extra content**: `panel` (collapsible panel in the main area) or `page` (full-page tab). Refresh only applies to the `camera` and `image` types, not to extensions.
 
 ### `supportedVersion` patterns
 
@@ -151,7 +147,9 @@ The manifest is a `<script type="application/json" id="esp3dext-manifest">` bloc
 |---|---|
 | `*` | Any version |
 | `3.*` | Any 3.x version |
-| `3.1.*` | Any 3.1.x version |
+| `3.2.*` | Any 3.2.x version |
+
+The pattern is matched segment by segment against `webUIVersion` in `src/targets/index.js` (`3.2.0` on branch 3.X); a missing pattern segment counts as `*`. Use `3.*` unless the extension needs a given minor version.
 
 ### `targetSystem` values
 
@@ -161,11 +159,13 @@ The manifest is a `<script type="application/json" id="esp3dext-manifest">` bloc
 | `3d printer` | All 3D printer firmwares |
 | `cnc` | All CNC firmwares |
 | `sand table` | Sand table |
-| `marlin` | Marlin specifically |
-| `grbl` | GRBL specifically |
+| `marlin` | Marlin, also ESP3DLib (Marlin-embedded) |
+| `repetier` | Repetier |
+| `smoothieware` | Smoothieware |
+| `grbl` | GRBL, on CNC **and** on the sand table |
 | `grblhal` | grblHAL specifically |
 
-Multiple values: `"3d printer, cnc"`.
+Multiple values: `"3d printer, cnc"` (or an array). Spaces are removed before matching, so `3dprinter` and `3d printer` are the same.
 
 ### Available icons
 
@@ -204,7 +204,9 @@ Messages received **from** the WebUI follow this structure:
 }
 ```
 
-Filter incoming messages by `eventMsg.data.id` to only process replies meant for your extension.
+Every message from the WebUI is `{ type, content, id }` (`Helpers/html.js:18-25`). Answers are posted to **every** extension iframe, not only to the sender: filter incoming messages by `eventMsg.data.id` to only process replies meant for your extension.
+
+The WebUI accepts a message only from an iframe of class `extensionContainer` (the extension frames) and with `target: 'webui'`; unknown types are ignored (`areas/extensionBridge.js:55-67,609-618`).
 
 ---
 
@@ -227,7 +229,11 @@ Sent when the iframe loads, and again whenever the extension is shown or hidden.
 }
 ```
 
-Use `isVisible` to pause/resume expensive work (polling, animations) when the panel is hidden.
+Use `isVisible` to pause/resume expensive work (polling, animations) when the panel is hidden. On load `isConnected` is always `true`. When the WebSocket connects or disconnects, every extension also gets `{ type: 'notification', content: { isConnected: true|false }, id: 'all' }` (`contexts/WsContext.js:164,170`).
+
+### Firmware output
+
+Every line from the firmware is also posted to the extensions: `{ type: 'stream' | 'core' | ..., content: <line> }`, without `id` (for example `targets/CNC/grblHAL/TargetContext.js:540`). Use it for terminal-like extensions.
 
 ---
 
@@ -275,7 +281,25 @@ sendMessage({
 })
 ```
 
-Progress messages arrive with `content.status === 'progress'` and `content.progress` (0–100).
+The WebUI sends a multipart POST to `url` (with `args` as query parameters) and these form fields, in this order (`areas/extensionBridge.js`):
+
+| Field | Value |
+|---|---|
+| `path` | `path` |
+| `<full name>S` | `size` (the firmware checks free space and the final size with it) |
+| `myfiles` | the file, with `<full name>` as its multipart file name |
+
+`<full name>` is built by the WebUI as the Files panel does (`components/Panels/filesTransfer.js`): `path`, then `/` if `path` does not end with `/`, then `filename`. An empty or missing `path` means the root. Examples: `path: '/extensions/'` or `path: '/extensions'` with `filename: 'file.txt'` give `/extensions/file.txt`; `path: '/'` or `path: ''` give `/file.txt`.
+
+Where ESP3D 3.x writes the file (read in the ESP3D code, `upload-files.cpp` / `upload-SD-files.cpp`; **not tested**):
+
+-   The file is written at the multipart file name, that is `<full name>`, so in the `path` directory. ESP3D itself uses the `path` field only with `createPath=true`, which this upload does not send: the directory must already exist.
+-   Give only the file name in `filename`, not a path: `filename: '/extensions/file.txt'` with `path: '/'` would give `//extensions/file.txt`.
+-   `<full name>S` is exactly the multipart file name, so the size check is done.
+
+This behaviour (WebUI change of 2026-12-06) is **not tested** on a device yet.
+
+Progress messages arrive with `content.status === 'progress'` and `content.progress`: a percentage from 0 to 100 with one decimal, computed by the browser from the bytes of the request body sent (`adapters/httpAdapter.js`), not from what the firmware has written.
 
 ### Download
 
@@ -296,7 +320,7 @@ sendMessage({ type: 'toast', target: 'webui', content: { text: 'Failed', type: '
 sendMessage({ type: 'toast', target: 'webui', content: { text: 'Info', type: 'default' } })
 ```
 
-No response.
+No response. `type` is used as a CSS modifier; a string `text` goes through the translation, so a translation key (e.g. `S153`) is shown translated.
 
 ### Sound notification
 
@@ -309,7 +333,9 @@ sendMessage({ type: 'sound', target: 'webui', content: 'seq', seq: [{ f: 1046, d
 
 ### Modal dialog
 
-Four styles: `default` (message), `confirmation` (yes/no), `input` (one field), `fields` (multiple fields).
+Only two styles are special: `input` (one text field) and `fields` (multiple fields). Any other value (e.g. `default`) shows a message with up to two buttons; `question` only changes the default icon (`HelpCircle`). `text` is rendered as HTML (after translation).
+
+Other options: `icon` (Feather icon name), `value` (default text of the `input` field), `values` (values for the `fields` list), `bt1Id` / `bt2Id` (id of the validation button in `fields`), `validation: 'bt1' | 'bt2'` (for `input` and `fields`: the button that returns the typed data and keeps the modal open while a field has an error).
 
 **Simple message:**
 ```js
@@ -323,12 +349,12 @@ sendMessage({
 })
 ```
 
-**Confirmation (yes/no):**
+**Question (two buttons):**
 ```js
 sendMessage({
   type: 'modal', target: 'webui', id: 'modalpanel',
   content: {
-    style: 'confirmation', id: 'confirm_modal',
+    style: 'question', id: 'confirm_modal',
     title: 'Delete?', text: 'This cannot be undone.',
     bt1Txt: 'Delete', response1: 'delete',
     bt2Txt: 'Cancel', response2: 'cancel',
@@ -345,11 +371,14 @@ sendMessage({
   content: {
     style: 'input', id: 'input_modal',
     title: 'New name', text: 'Enter a name:',
+    value: '',
+    validation: 'bt1',
     bt1Txt: 'OK', response1: 'ok',
     bt2Txt: 'Cancel', response2: 'cancel'
   }
 })
 // Response: eventMsg.data.content.response === 'ok', eventMsg.data.content.inputData = typed value
+// (inputData is '' when the clicked button is not the validation one)
 ```
 
 **Fields (multiple inputs):**
@@ -374,7 +403,8 @@ sendMessage({
     ]
   }
 })
-// Response: eventMsg.data.content.response === 'save', eventMsg.data.content.fields = { speed: 150, enabled: false, ... }
+// Response: eventMsg.data.content.response === 'save', eventMsg.data.content.inputData = { speed: 150, enabled: false, ... }
+// (inputData is '' when the clicked button is not the validation one)
 ```
 
 Field types supported in modal: `text`, `number`, `boolean`, `select`, `group`.
@@ -395,7 +425,9 @@ sendMessage({ type: 'capabilities', target: 'webui', id: 'settings' })
 sendMessage({ type: 'capabilities', target: 'webui', id: 'extensions', name: 'my-other-ext' })
 ```
 
-Response: `eventMsg.data.content.response` is a JSON string — parse with `JSON.parse()`.
+Response: `eventMsg.data.content.response` is an **object** (a copy of the WebUI data), no `JSON.parse()` needed. Exception: `extensions` with a `name` that has no saved data answers the string `"{}"`. `extensions` needs the `name` field.
+
+The `connection` object holds the ESP800 fields plus fields added by the WebUI, not sent by the firmware: `HostTarget`, `HostUploadPath`, `HostDownloadPath` (`hooks/useSettings.js:234-240`) and `wsID` (`contexts/WsContext.js:85`).
 
 ### Translation
 
@@ -430,21 +462,24 @@ sendMessage({
 sendMessage({ type: 'capabilities', target: 'webui', id: 'extensions', name: 'myextension' })
 ```
 
+Save answer: `{ type: 'extensionsData', content: { response: { status: 'success' | 'error' }, initiator }, id }`. The whole `preferences.json` is uploaded again to `HostTarget`, at `HostUploadPath`, with `createPath`.
+
 ---
 
 ## Communication between extensions
 
-Broadcast a message to all extensions that share the same `id`, or to a specific `targetid`:
+Send a message to other extensions. `targetid` is the `id` the message is delivered with; as for every message, all extensions receive it and each one filters on `id`:
 
 ```js
-// Broadcast to all extensions with id 'panel'
-sendMessage({ type: 'dispatch', target: 'webui', id: 'panel', targetid: 'panel', content: 'hello' })
+sendMessage({ type: 'dispatch', target: 'webui', id: 'myext', targetid: 'panel', content: 'hello' })
 ```
+
+Received as `{ type: 'dispatch', content: { response: <content>, initiator: <sent message> }, id: <targetid> }`. No answer is sent to the sender.
 
 Receiving extension:
 ```js
 function processMessage(eventMsg) {
-  if (eventMsg.data.type === 'dispatch') {
+  if (eventMsg.data.type === 'dispatch' && eventMsg.data.id === 'panel') {
     console.log('from', eventMsg.data.content.initiator.id, ':', eventMsg.data.content.response)
   }
 }
@@ -465,7 +500,7 @@ function processMessage(eventMsg) {
 **Then in the WebUI:**
 
 4. Go to **Settings → Interface → Extra content**.
-5. Click **Extensions list** — the WebUI scans for `esp3dext-*` files and directories and shows compatibility status.
+5. Click **Scan for extensions** — the WebUI scans `<HostPath>extensions` (then `<HostPath>`) for `esp3dext-*` files and directories and shows their status: Available, Installed, Unsupported or Rejected (file or manifest unreadable).
 6. Check the extensions you want and click **Add selected**.
 7. Save settings.
 
@@ -480,8 +515,6 @@ function processMessage(eventMsg) {
   "owner": "Me",
   "version": "1.0.0",
   "icon": "HardDrive",
-  "target": "panel",
-  "refreshtime": "0",
   "supportedVersion": "3.*",
   "targetSystem": "*"
 }
@@ -497,11 +530,11 @@ function processMessage(eventMsg) {
   function processMessage(eventMsg) {
     const d = eventMsg.data;
     if (d.type === 'query' && d.id === 'filebrowser') {
-      if (d.response.status === 'success') {
-        const files = JSON.parse(d.response.response).files;
+      if (d.content.status === 'success') {
+        const files = JSON.parse(d.content.response).files;
         document.getElementById('output').innerHTML = files.map(f => `<p>${f.name} (${f.size})</p>`).join('');
       } else {
-        sendMessage({ type: 'toast', target: 'webui', content: { text: d.response.error, type: 'error' } });
+        sendMessage({ type: 'toast', target: 'webui', content: { text: String(d.content.error), type: 'error' } });
       }
     }
     if (d.type === 'notification') {

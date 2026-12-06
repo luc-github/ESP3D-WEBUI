@@ -44,7 +44,7 @@ The `_manifest` key must be the **first** key in the file. Build scripts preserv
 | `owner` | string | Author / maintainer name |
 | `github` | string | Repository or homepage URL |
 | `description` | string | Short description (English) |
-| `supportedVersion` | string | WebUI version pattern. Informational only — the pack is never rejected, but the information is shown in the language list. |
+| `supportedVersion` | string | WebUI version pattern. Informational only — the pack is never rejected. The WebUI language list does not read the manifest (it shows the name from `src/components/Translations/languages.json`); the manifest is only read when the pack is loaded (`rtl`, `fonts`). |
 | `targetSystem` | string | Comma-separated targets. Informational only. |
 | `rtl` | boolean | `true` → sets `dir="rtl"` on `<html>` when this language is active |
 | `fonts` | array | Custom fonts to load when this language is active (same format as theme fonts) |
@@ -196,7 +196,7 @@ Most Western European languages do not need a custom font or RTL. The manifest i
    - **Target-specific:** `src/targets/<Target>/translations/en.json` (and subtargets if needed).
 2. Run `npm run template` to regenerate pack templates so each `languages/<pack>/en.json` contains the new keys.
 3. Translators add the new keys to their language files (e.g. `languages/lang-fr.json` or per-pack `lang-*.json`).
-4. Rebuild and compress packs: `npm run package target=languages/<pack>/lang-<code>.json` (or as per your workflow).
+4. Rebuild and compress packs: `npm run buildlangpack lang-<code>.json` (one root language file, all packs) or `npm run buildlangpack:all`.
 5. Use `npm run check reference=languages/<pack>/en.json target=languages/<pack>/lang-<code>.json` to compare and find missing keys.
 
 ## Generate template files
@@ -305,22 +305,22 @@ After generating `untranslated-report.json`, you can fill missing/empty (and opt
 
 ## Generate language pack files (single language)
 
--   Rename the template file according the language code http://www.lingoes.net/en/translator/langcode.htm using `_` instead of `-` and add `lang-` in from of name.
-    so for example :
+-   Name the file `lang-<code>.json`, where `<code>` is the language code (http://www.lingoes.net/en/translator/langcode.htm) without `-` (the scanner accepts `^lang-\w+\.json(\.gz)?$`: letters, digits, `_`). The existing packs and `languages.json` use letters only (`zhcn`, `ptbr`). For example:
 
-    -   for french language pack, `en.json` file would be renamed to `lang-fr.json`
-    -   for simplified chinese language pack, `en.json` file would be renamed to `lang-zh_cn.json`
-    -   for simplified chinese language pack, `en.json` file would be renamed to `lang-zh_cn.json`
-    -   for german language pack, `en.json` file would be renamed to `lang-de.json`
+    -   French: `lang-fr.json`
+    -   Simplified Chinese: `lang-zhcn.json`
+    -   Brazilian Portuguese: `lang-ptbr.json`
+    -   German: `lang-de.json`
+
+-   The name shown in the WebUI language list comes from `src/components/Translations/languages.json`; a code missing there is shown as the file name. That file is generated from the `lang` key of the packs by `npm run list-languages` (which also writes `docs/api/languages.md`): for a new language, set `lang` to its native name and run it.
 
 -   Modify the language pack file according to the language and test it against the WebUI
 
--   Compress the final pack
-    use the following command to compress the final pack targeting the file :  
-    `npm run package target=languages/<target pack>/lang-<target language>.json`
+-   Build and compress the packs from the root file `languages/lang-<code>.json`:
+    `npm run buildlangpack lang-<code>.json`
 
-    so for French language pack for example:
-    `npm run package target=languages/printerpack/lang-fr.json`
+    This writes `languages/<pack>/lang-<code>.json` and its `.gz` for each pack (printerpack, cncgrblpack, cncgrblhalpack, sandtablepack). For French, for example:
+    `npm run buildlangpack lang-fr.json`
 
 ## Compare template pack with language pack file
 
@@ -350,5 +350,5 @@ Comparaison done
 
 ## Propose / update language pack files
 
-Please do a PR to webUI 3.0 github branch or submit ticket with compressed and clear version of the language pack file  
-if submitting PR please keep the clear version in `languages/<target pack>` and compressed version in `dist/<target pack>`
+Please do a PR to the WebUI `3.X` GitHub branch, or open a ticket with the clear version of the language pack file.
+If submitting a PR, keep the root file in `languages/lang-<code>.json` and the built packs (clear and `.gz`) in `languages/<target pack>/`, as written by `buildlangpack`.

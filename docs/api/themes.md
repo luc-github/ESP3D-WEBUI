@@ -11,7 +11,7 @@ theme-<name>.gz         gzip-compressed plain file
 theme-<name>.json.gz    gzip-compressed JSON bundle
 ```
 
-> **Important:** the `<name>` part must not contain dots. The only accepted extensions are `.json` (for an explicit JSON bundle) and `.gz` (for compression). Any other extension will cause the file to be ignored by the scanner.
+> **Important:** the `<name>` part may only contain letters, digits and `_` (scanner regex `^theme-\w+(\.json)?(\.gz)?$`, `ScanPacksList.js:32`): no dots, no hyphens (`theme-dark-blue` is not listed). The only accepted extensions are `.json` (for an explicit JSON bundle) and `.gz` (for compression). Any other extension will cause the file to be ignored by the scanner.
 >
 > Valid: `theme-dark`, `theme-dark.json`, `theme-dark.gz`, `theme-dark.json.gz`
 > Invalid: `theme-dark.css`, `theme-dark.v2`, `theme-dark.tar.gz`
@@ -72,12 +72,12 @@ All fields are optional. Injection order: `variables` → `css` → `fonts` → 
 
 ## Reference theme
 
-[`themes_samples/theme-reference`](../themes_samples/theme-reference) is a complete, working template: every selector a theme can restyle — page, buttons, forms, navbars, tabs, panels, dashboard layout (grid, canvas, edition mode), menus, modals, toasts, tables, labels, bars, tooltips, terminal, files panel, extensions containers, logo, scrollbars — organized in commented sections with the factory default values. Start from it rather than from a blank file.
+[`themes_samples/theme-reference`](../../themes_samples/theme-reference) is a complete, working template: every selector a theme can restyle — page, buttons, forms, navbars, tabs, panels, dashboard layout (grid, canvas, edition mode), menus, modals, toasts, tables, labels, bars, tooltips, terminal, files panel, extensions containers, logo, scrollbars — organized in commented sections with the factory default values. Start from it rather than from a blank file.
 
 Two ready-made examples built from it:
 
-- [`themes_samples/theme-ocean`](../themes_samples/theme-ocean) — **simple**: a palette swap in legacy CSS format. Only the main surfaces are restyled, everything else keeps the factory look.
-- [`themes_samples/theme-neon.json`](../themes_samples/theme-neon.json) — **advanced**: a dark neon theme in bundle format, showing `manifest`, `variables`, a web font via `@import` (internet required — embed a base64 font for offline devices), glow / motion effects, and a custom logo injected by `js`.
+- [`themes_samples/theme-ocean`](../../themes_samples/theme-ocean) — **simple**: a palette swap in legacy CSS format. Only the main surfaces are restyled, everything else keeps the factory look.
+- [`themes_samples/theme-neon.json`](../../themes_samples/theme-neon.json) — **advanced**: a dark neon theme in bundle format, showing `manifest`, `variables`, a web font via `@import` (internet required — embed a base64 font for offline devices), glow / motion effects, and a custom logo injected by `js`.
 
 Key points:
 
@@ -276,7 +276,7 @@ Extensions receive the full theme without any extra configuration.
 
 ## Compression
 
-Both the legacy CSS format and the JSON bundle can be gzip-compressed and served as `theme-<name>.gz`. The WebUI decompresses automatically.
+Both the legacy CSS format and the JSON bundle can be gzip-compressed and stored as `theme-<name>.gz`. The WebUI asks for `theme-<name>` (without `.gz`). When `theme-<name>.gz` exists, ESP3D sends it instead, with `Content-Encoding: gzip` and the type of `theme-<name>`, and the browser decompresses it; the `.gz` has priority over an uncompressed file of the same name. Brotli (`.br`) is not served by ESP3D 3.x: store only the `.gz`.
 
 ---
 

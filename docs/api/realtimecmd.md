@@ -67,7 +67,7 @@ Toggle commands
 -   0x18 (ctrl-x) : Soft-Reset : #SOFTRESET#
 -   0x80 : Instead of ? for requesting a real-time report #STATUSREPORT#
 -   0x81 : Instead of ~ for requesting cycle start #CYCLESTART#
--   0x82 : Instead of ! for requesting feed hold "#FEEDHOLD#
+-   0x82 : Instead of ! for requesting feed hold #FEEDHOLD#
 -   0x83 : Request parser state report #PARSERREPORT#
 -   0x84 : Safety Door #SAFETYDOOR#
 -   0x85 : Jog Cancel #JOGCANCEL#
