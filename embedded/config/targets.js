@@ -4,6 +4,8 @@
 //Add a target here, then its npm script in package.json
 //("<id>": "node config/pack.js <id>") and its entry in the MENU table of
 //config/menu.js.
+//HTTP links to the grblHAL WebUI use the "grblHAL" folder name only
+//(dist/CNC/grblHAL), never another spelling such as "GRBLHal".
 const targets = {
     esp3d: {
         name: "ESP3D",
@@ -27,7 +29,7 @@ const targets = {
         links: {
             firmware: "https://github.com/grblHAL",
             interface:
-                "https://github.com/luc-github/ESP3D-WEBUI/tree/3.0/dist/CNC/GRBLHal",
+                "https://github.com/luc-github/ESP3D-WEBUI/tree/3.X/dist/CNC/grblHAL",
             help: "https://github.com/grblHAL/core/wiki",
         },
     },

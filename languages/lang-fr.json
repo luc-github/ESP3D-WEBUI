@@ -263,6 +263,8 @@
  "S271": "Mode grille (responsive)",
  "S272": "Mode fixe (canvas)",
  "S273": "Pas d'aimantation",
+ "S281": "Non supporté",
+ "S282": "extension %s non compatible (manifeste non valide)",
  "btn+X": "X+",
  "btn-X": "X-",
  "btnHX": "Origine X",

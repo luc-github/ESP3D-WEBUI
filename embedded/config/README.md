@@ -27,7 +27,10 @@ page menu buttons for each target; they are injected at build time.
 |---|---|---|---|
 | `esp3d` (default) | https://github.com/luc-github/ESP3D-X | https://github.com/luc-github/ESP3D-WEBUI/tree/3.0 | https://esp3d.io/esp3d/version-3x/ |
 | `esp3dlib` | https://github.com/MarlinFirmware/Marlin | https://github.com/luc-github/ESP3D-WEBUI/tree/3.0/dist/Printer3D/Marlin-embedded | https://esp3d.io/esp3dlib/version_3x/ |
-| `grblhal` | https://github.com/grblHAL | https://github.com/luc-github/ESP3D-WEBUI/tree/3.0/dist/CNC/GRBLHal | https://github.com/grblHAL/core/wiki |
+| `grblhal` | https://github.com/grblHAL | https://github.com/luc-github/ESP3D-WEBUI/tree/3.X/dist/CNC/grblHAL | https://github.com/grblHAL/core/wiki |
+
+HTTP links to the grblHAL WebUI use the `grblHAL` folder name only
+(`dist/CNC/grblHAL`), never another spelling such as `GRBLHal`.
 
 To add a target: add it to `config/targets.js` and to the `MENU` table of
 `config/menu.js`.
