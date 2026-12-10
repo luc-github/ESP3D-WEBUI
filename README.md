@@ -19,14 +19,14 @@ Only compatible with [ESP3DLib 3.0](https://github.com/luc-github/ESP3DLib/tree/
 
 ### Setup development tools
 
-1 - Install current Node.js LTS (tested with v24.14.0)
+1 - Install current Node.js LTS (tested with v24.23.0)
 
 ```
 node -v
-v24.14.0
+v24.23.0
 
 npm -v
-11.11.0
+12.2.3
 ```
 
 2 - Download all necessary packages in ESP3D-WEBUI directory (repository root)
