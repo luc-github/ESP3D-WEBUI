@@ -53,8 +53,9 @@ Options can be combined, in any order, e.g.
 
 The flash FS and the SD card are both present by default (the SD
 connection type is the target's own: `direct` or `shared`); `noflash` and
-`nosd` remove them independently, for every target. The embedded page
-test server uses the same two options.
+`nosd` remove them independently, for every target. The test server of the
+embedded page ([ESP3D-Embedded-WebPage](https://github.com/luc-github/ESP3D-Embedded-WebPage))
+uses the same two options.
 
 ### File system configurations
 

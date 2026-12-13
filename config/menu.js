@@ -13,7 +13,8 @@
  * (see config/README.md).
  *
  * The engine below is generic; only MENU changes from one project to
- * another (the embedded page has its own copy in embedded/config/menu.js).
+ * another (the embedded page has its own copy in config/menu.js of
+ * ESP3D-Embedded-WebPage).
  */
 const readline = require("readline")
 const { spawn } = require("child_process")

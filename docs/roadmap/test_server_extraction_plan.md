@@ -1,19 +1,20 @@
-# Dev plan — test server & embedded page extraction
+# Dev plan — test server extraction
 
 Status: **planned** — not for the 3.2.0 release. This is a maintainability
 change: it must be well designed, implemented and tested, but it is not
-urgent. Work starts after the WebUI 3.2.0 release and the embedded page
-release for grblHAL / ESP3D-X (HTTPS support).
+urgent. Work starts after the WebUI 3.2.0 release. The embedded page
+extraction (Phase 4) is done: it lives in
+[ESP3D-Embedded-WebPage](https://github.com/luc-github/ESP3D-Embedded-WebPage).
 
 ## Goal
 
 Today the test server (mock firmware) exists in two divergent copies:
 
 - `config/server.js` + `config/targets/**` + `config/dev.js` (main WebUI)
-- `embedded/config/server.js` + `embedded/config/dev.js` (embedded page)
+- `config/server.js` + `config/dev.js` in `ESP3D-Embedded-WebPage` (embedded page)
 
-and the embedded page itself is duplicated across consumer projects.
-Target consumers of the extracted embedded page:
+The embedded page itself has been extracted to `ESP3D-Embedded-WebPage`.
+Target consumers of the embedded page:
 
 - **ESP3D 3.X**
 - **ESP3DLib 3.X**
@@ -47,11 +48,12 @@ precisely because it was a copy.
 ### Phase 0 — prerequisites (current releases)
 
 - Release WebUI 3.2.0.
-- Release the embedded page for grblHAL / ESP3D-X (HTTPS support).
+- Release the embedded page for grblHAL / ESP3D-X (HTTPS support) from
+  `ESP3D-Embedded-WebPage`.
   Reminder: the embedded page version string lives in
-  `embedded/src/index.js` (`const version = "3.0.0.a6"`) and is checked
-  against the firmware answer ("Wrong version of webUI") — bump it as part
-  of the release.
+  `src/index.js` of `ESP3D-Embedded-WebPage` (`const version = "3.0.0.a6"`)
+  and is checked against the firmware answer ("Wrong version of webUI") —
+  bump it as part of the release.
 
 ### Phase 1 — merge the two mocks into one configurable server
 
@@ -111,12 +113,13 @@ parameters only switch behavior branches.
   (Open question below.)
 - The WebUI keeps its `dev-*` script names; they forward to the package.
 
-### Phase 4 — extract the embedded page project
+### Phase 4 — extract the embedded page project *(done)*
 
-- New repo for `embedded/` (page sources, build, its dev flow using the
-  test server from Phase 3).
+- Done in [ESP3D-Embedded-WebPage](https://github.com/luc-github/ESP3D-Embedded-WebPage)
+  (page sources, build, dev flow); `embedded/` has been removed from
+  ESP3D-WEBUI.
 - Firmware projects consume it as a **git submodule** (they have no npm).
-- `buildassets.js` takes the firmware output directory as a parameter
+- `config/buildassets.js` takes the firmware output directory as a parameter
   instead of the hardcoded `../main/embedded/`.
 
 ### Phase 5 — SD-hosted and no-flash scenarios

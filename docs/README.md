@@ -67,7 +67,7 @@ Release notes of published versions are in `../releasnotes/`.
 
 | Document | Description |
 |---|---|
-| [test_server_extraction_plan.md](roadmap/test_server_extraction_plan.md) | Test server and embedded page extraction plan. |
+| [test_server_extraction_plan.md](roadmap/test_server_extraction_plan.md) | Test server extraction plan (the embedded page lives in ESP3D-Embedded-WebPage). |
 
 ## ongoing_reflection/
 

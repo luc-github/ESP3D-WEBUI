@@ -183,10 +183,12 @@ The WebUI needs no change for these options. The theme and extension
 scanners list the HostPath directory directly, so they do not depend on
 it being shown in the root listing.
 
-## Embedded update page (`embedded/`)
+## Embedded update page (ESP3D-Embedded-WebPage)
 
 The minimal embedded page (firmware update and file browser, served when
-the full WebUI is absent) follows the same rules:
+the full WebUI is absent) lives in the standalone repository
+[ESP3D-Embedded-WebPage](https://github.com/luc-github/ESP3D-Embedded-WebPage)
+and follows the same rules:
 
 - it uses `/sdfiles` when `FlashFileSystem` is `none`, `/files` otherwise;
 - the panel starts at `/`, and every operation (list, delete, createdir,
@@ -217,11 +219,11 @@ unknown).
     missing).
   - `npm run dev-cnc-grblhal noflash nosd`: case C, `/files` and
     `/sdfiles` both return 400.
-- `embedded/config/server.js` (`npm run dev` in `embedded/`): same
+- `config/server.js` (`npm run dev` in `ESP3D-Embedded-WebPage`): same
   convention, with SD static files served under `/sd`. Same `noflash` and
   `nosd` options as the WebUI (flash FS and SD card present by default);
   with `noflash nosd` the mock serves the `dist` page as the built-in page.
 
-All options (`secure`, `auth`, `root=`, `noflash`, `nosd`, …) and
-environment variables are listed in `config/README.md` and
-`embedded/config/README.md`.
+All WebUI options (`secure`, `auth`, `root=`, `noflash`, `nosd`, …) and
+environment variables are listed in `config/README.md`; those of the
+embedded page are listed in `config/README.md` of `ESP3D-Embedded-WebPage`.
