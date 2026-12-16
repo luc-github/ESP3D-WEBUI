@@ -82,6 +82,58 @@ const state = {
 let activeMove = null
 const DEFAULT_FEEDRATE = 3000 // mm/min
 
+// SD print job: M23 selects a file, M24 starts/resumes, M25 pauses, M524 aborts;
+// M27 reports the progress (simulated over SD_JOB_DURATION_MS), M27 C the file name
+const SD_JOB_SIZE = 100000 // bytes (simulated)
+const SD_JOB_DURATION_MS = 10 * 60 * 1000
+const sdJob = {
+    file: null, // selected file (M23)
+    active: false, // started (M24) and not finished or aborted
+    printing: false, // active and not paused
+    elapsedMs: 0, // print time accumulated before the last M24
+    startTime: 0, // time of the last M24 while printing
+}
+
+function sdJobReset() {
+    sdJob.active = false
+    sdJob.printing = false
+    sdJob.elapsedMs = 0
+}
+
+function sdJobElapsed() {
+    return (
+        sdJob.elapsedMs + (sdJob.printing ? Date.now() - sdJob.startTime : 0)
+    )
+}
+
+function sdJobProcessed() {
+    return Math.min(
+        SD_JOB_SIZE,
+        Math.round((SD_JOB_SIZE * sdJobElapsed()) / SD_JOB_DURATION_MS)
+    )
+}
+
+function sdJobStatus() {
+    if (!sdJob.active) return "Not SD printing\n"
+    if (sdJobProcessed() >= SD_JOB_SIZE) {
+        sdJobReset()
+        return "Done printing file\n"
+    }
+    return `SD printing byte ${sdJobProcessed()}/${SD_JOB_SIZE}\n`
+}
+
+// true when url holds the command code as a whole word (M21 but not M211)
+function hasCmd(url, code) {
+    return new RegExp("\\b" + code + "(?![0-9])", "i").test(url)
+}
+
+function formatPrintTime(ms) {
+    const s = Math.floor(ms / 1000)
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    return (h ? h + "h " : "") + (h || m ? m + "m " : "") + (s % 60) + "s"
+}
+
 function applyActiveMove() {
     if (!activeMove) return
     const elapsed = Date.now() - activeMove.startTime
@@ -201,7 +253,10 @@ function parseAxis(url, axis) {
     return m ? parseFloat(m[1]) : null
 }
 
-const commandsQuery = (req, res, SendWS, context) => {
+// overrides (optional): (url, res, SendWS, context) => true when it answered;
+// called after the authentication check, lets a variant (Marlin-embedded)
+// replace some answers and reuse the rest of this mock
+const commandsQuery = (req, res, SendWS, context, overrides) => {
     let url = req.query.cmd ? req.query.cmd : req.originalUrl
     if (req.query.cmd)
         console.log(commandcolor(`[server]/command params: ${req.query.cmd}`))
@@ -219,6 +274,12 @@ const commandsQuery = (req, res, SendWS, context) => {
         return
     }
     lastconnection = Date.now()
+
+    if (
+        typeof overrides === "function" &&
+        overrides(url, res, SendWS, context)
+    )
+        return
 
     // Jog sends multi-command strings (e.g. "G91\nG1 X1 F3000\nG90"); process each line so position updates
     const lines = (url || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
@@ -447,14 +508,77 @@ const commandsQuery = (req, res, SendWS, context) => {
         return
     }
 
+    if (hasCmd(url, "M21")) {
+        SendWS("echo:SD card ok\nok\n")
+        res.send("")
+        return
+    }
+
+    if (hasCmd(url, "M23")) {
+        const name = url.substring(url.indexOf("M23") + 3).trim()
+        if (!name) {
+            SendWS("echo:open failed, File: .\nok\n")
+        } else {
+            sdJob.file = name.startsWith("/") ? name.substring(1) : name
+            sdJobReset()
+            SendWS(
+                `echo:Now fresh file: ${sdJob.file}\n` +
+                    `File opened: ${sdJob.file} Size: ${SD_JOB_SIZE}\n` +
+                    "File selected\nok\n"
+            )
+        }
+        res.send("")
+        return
+    }
+
+    if (hasCmd(url, "M24")) {
+        if (sdJob.file && !sdJob.printing) {
+            sdJob.active = true
+            sdJob.printing = true
+            sdJob.startTime = Date.now()
+        }
+        SendWS("ok\n")
+        res.send("")
+        return
+    }
+
+    if (hasCmd(url, "M25")) {
+        if (sdJob.printing) {
+            sdJob.elapsedMs = sdJobElapsed()
+            sdJob.printing = false
+        }
+        SendWS("ok\n")
+        res.send("")
+        return
+    }
+
+    if (hasCmd(url, "M524")) {
+        sdJobReset()
+        SendWS("ok\n")
+        res.send("")
+        return
+    }
+
+    if (/M27\s+C/i.test(url)) {
+        SendWS(
+            "Current file: " +
+                (sdJob.file ? sdJob.file : "(no file)") +
+                "\nok\n"
+        )
+        res.send("")
+        return
+    }
+
     if (url.indexOf("M27") != -1) {
-        SendWS("SD printing byte 990/1000\n")
+        SendWS(sdJobStatus() + "ok\n")
         res.send("")
         return
     }
 
     if (url.indexOf("M31") != -1) {
-        SendWS("echo:Print time: 12h 15m 13s\n")
+        SendWS(
+            "echo:Print time: " + formatPrintTime(sdJobElapsed()) + "\nok\n"
+        )
         res.send("")
         return
     }

@@ -329,6 +329,8 @@ These ideas can make the simulator **smarter** and **more useful** for developme
 
 - **Shared state**: In `config/targets/Printer3D/Marlin/index.js`, a `state.position` object (X, Y, Z, E) is updated by `G0`/`G1` and read by `M114`. Temperatures were already in a shared object and updated by `M104`/`M140`/`M141`; `M105` reads from it. So multiple panels and refreshes stay consistent for position and temperatures.
 - **SD file list from disk**: The server passes a `context` object to `commandsQuery(req, res, SendWS, context)` with `getSDList(path)` and `getFlashList(path)` that read from `server/<target>/<subtarget>/SD` and `Flash`. The Marlin target uses `context.getSDList("/")` for `M20`, `M20 L`, and `M20 1:` when available, so the listed files match the real SD directory. Other targets can adopt the same pattern (optional 4th argument).
+- **SD print job**: `M23 <file>` selects a file, `M24` starts or resumes, `M25` pauses, `M524` aborts. `M27` reports the progress of this job (`SD printing byte n/100000`, simulated over 10 minutes; `Not SD printing` without a job; `Done printing file` at the end), `M27 C` the selected file (`Current file: ...` or `(no file)`), `M31` the job print time.
+- **Marlin-embedded (ESP3DLib) shares the Marlin mock**: `config/targets/Printer3D/Marlin-embedded/index.js` calls the Marlin `commandsQuery` with an optional 5th argument `overrides(url, res, SendWS, context)`, called after the authentication check; it answers only `ESP800` (ESP3DLib version, shared SD, socket protocol) and `ESP420`, everything else (G-code, SD job, ESP400…) comes from the Marlin mock and its `commands.json`.
 
 ### 3.2bis Mock strategy by target type
 
