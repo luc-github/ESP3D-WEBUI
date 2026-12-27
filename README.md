@@ -1,16 +1,18 @@
-# ESP3D-WEBUI 3.1 ![ESP3D-WEBUI](https://img.shields.io/badge/dynamic/json?label=Version&query=$.version&url=https://raw.githubusercontent.com/luc-github/ESP3D-WEBUI/refs/heads/3.X/info.json)
+**English** | [Français](README.fr.md) | [简体中文](README.zh-cn.md) | [繁體中文](README.zh-tw.md)
+
+# ESP3D-WEBUI 3.X ![ESP3D-WEBUI](https://img.shields.io/badge/dynamic/json?label=Version&query=$.version&url=https://raw.githubusercontent.com/luc-github/ESP3D-WEBUI/refs/heads/3.X/info.json)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
-using Preact per @aganov suggestion  
-Rewrite per @alxblog suggestion to use proper Preactjs API and lighter css code: use spectre.css instead of bootstrap 4.x
+Using Preact per @aganov's suggestion  
+Rewritten per @alxblog's suggestion to use the proper Preact API and lighter CSS code: spectre.css instead of Bootstrap 4.x
 
-Only compatible with [ESP3DLib 3.0](https://github.com/luc-github/ESP3DLib/tree/3.0) , [ESP3D 3.1](https://github.com/luc-github/ESP3D/tree/3.1), [grblHAL](https://github.com/grblHAL), [ESP3D_TFT 1.0](https://github.com/luc-github/ESP3D-TFT/tree/main)   
+Only compatible with [ESP3DLib 3.0](https://github.com/luc-github/ESP3DLib/tree/3.0), [ESP3D 3.X](https://github.com/luc-github/ESP3D/tree/3.X), [grblHAL](https://github.com/grblHAL), [ESP3D-TFT 1.0](https://github.com/luc-github/ESP3D-TFT/tree/main)   
 
 ![ESP3D-WEBUI](https://img.shields.io/badge/dynamic/json?label=Development&query=$.devt&color=green&style=plastic&url=https://raw.githubusercontent.com/luc-github/ESP3D-WEBUI/refs/heads/3.X/info.json)
 ![GitHub last commit (branch)](https://img.shields.io/github/last-commit/luc-github/ESP3D-WEBUI/3.X?style=plastic) 
-[![github-ci](https://github.com/luc-github/ESP3D-WeBUI/workflows/build-ci/badge.svg)](https://github.com/luc-github/ESP3D-WEBUI/actions/workflows/build-ci.yml)  
+[![github-ci](https://github.com/luc-github/ESP3D-WEBUI/actions/workflows/build-ci.yml/badge.svg?branch=3.X)](https://github.com/luc-github/ESP3D-WEBUI/actions/workflows/build-ci.yml)  
 
 > [!WARNING]
 >### Disclaimer
@@ -29,7 +31,7 @@ npm -v
 12.2.3
 ```
 
-2 - Download all necessary packages in ESP3D-WEBUI directory (repository root)
+2 - Download all necessary packages in the ESP3D-WEBUI directory (repository root)
 
 ```
 npm install
@@ -37,37 +39,37 @@ npm install
 
 ### Start dev server
 
-in ESP3D-WEBUI directory (repository root)
+In the ESP3D-WEBUI directory (repository root)
 
 ```
 npm run dev-<system>-<firmware>
 ```
 
--   where `<system>` is `cnc` (CNC system, laser, spindle..) , `printer` (3D printer), `sand` (Sand Table)
+-   where `<system>` is `cnc` (CNC system, laser, spindle...), `printer` (3D printer), `sand` (Sand Table)
 -   where `<firmware>` is :
     -   `grbl`, `grblhal` for `cnc`
     -   `marlin`, `marlin-embedded` (esp3dlib), `repetier`, `smoothieware` for `printer` 
     -   `grbl` for `sand`
 
-will open http://localhost:8088 which display the webUI using a local test server
+This opens http://localhost:8088, which displays the WebUI using a local test server
 
 ### Build index.html.gz to /dist folder
 
-in ESP3D-WEBUI directory (repository root)
+In the ESP3D-WEBUI directory (repository root)
 
 ```
 npm run buildall
 ```
 
-Will generate production version for each target and firmware in dist directory
+This generates the production version for each target and firmware in the dist directory
 
-to build specific index.html.gz
+To build a specific index.html.gz
 
 ```
 npm run <system>-<firmware>
 ```
 
--   where `<system>` is `cnc` (CNC system, laser, spindle..) , `printer` (3D printer), `sand` (Sand Table)
+-   where `<system>` is `cnc` (CNC system, laser, spindle...), `printer` (3D printer), `sand` (Sand Table)
 -   where `<firmware>` is :
     -   `grbl`, `grblhal` for `cnc`
     -   `marlin`, `marlin-embedded` (esp3dlib), `repetier`, `smoothieware` for `printer` 
@@ -75,9 +77,9 @@ npm run <system>-<firmware>
 
 # Chat
 
-ESP3D is now on discord https://discord.gg/Z4ujTwE
+ESP3D is on Discord: https://discord.gg/Z4ujTwE
 
-# Need more information ESP3D-WEBUI and ESP3D related projects ?
+# Need more information about ESP3D-WEBUI and ESP3D related projects?
 
 Go to https://esp3d.io
 
@@ -149,22 +151,6 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 <table>
   <tbody>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/1001Rem"><img src="https://avatars.githubusercontent.com/u/146172724?v=4?s=100" width="100px;" alt="1001Rem"/><br /><sub><b>1001Rem</b></sub></a><br /><a href="https://github.com/luc-github/ESP3D-WEBUI/commits?author=1001Rem" title="Code">💻</a> <a href="https://github.com/luc-github/ESP3D-WEBUI/issues?q=author%3A1001Rem" title="Bug reports">🐛</a></td>
-    </tr>
-  </tbody>
-</table>
-
-<!-- markdownlint-restore -->
-<!-- prettier-ignore-end -->
-
-<!-- ALL-CONTRIBUTORS-LIST:END -->
-
-<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
-<!-- prettier-ignore-start -->
-<!-- markdownlint-disable -->
-<table>
-  <tbody>
-    <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/alxblog"><img src="https://avatars.githubusercontent.com/u/3979539?v=4?s=100" width="100px;" alt=" Alexandre "/><br /><sub><b> Alexandre </b></sub></a><br /><a href="https://github.com/luc-github/ESP3D-WEBUI/commits?author=alxblog" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/MonoAnji"><img src="https://avatars.githubusercontent.com/u/16881074?v=4?s=100" width="100px;" alt="René Pasold"/><br /><sub><b>René Pasold</b></sub></a><br /><a href="https://github.com/luc-github/ESP3D-WEBUI/commits?author=MonoAnji" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/aaronse"><img src="https://avatars.githubusercontent.com/u/16479976?v=4?s=100" width="100px;" alt="aaron GitHub"/><br /><sub><b>aaron GitHub</b></sub></a><br /><a href="https://github.com/luc-github/ESP3D-WEBUI/commits?author=aaronse" title="Code">💻</a></td>
@@ -207,8 +193,8 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/jeyeager65"><img src="https://avatars.githubusercontent.com/u/28162926?v=4?s=100" width="100px;" alt="Jason Yeager"/><br /><sub><b>Jason Yeager</b></sub></a><br /><a href="#financial-jeyeager65" title="Financial">💵</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://discord.gg/yNwksQvZmQ"><img src="https://avatars.githubusercontent.com/u/12979070?v=4?s=100" width="100px;" alt="makerbase"/><br /><sub><b>makerbase</b></sub></a><br /><a href="#financial-makerbase-mks" title="Financial">💵</a> <a href="#platform-makerbase-mks" title="Packaging/porting to new platform">📦</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/abcpibot"><img src="https://avatars.githubusercontent.com/u/5948988?v=4?s=100" width="100px;" alt="abcpibot"/><br /><sub><b>abcpibot</b></sub></a><br /><a href="#financial-abcpibot" title="Financial">💵</a> <a href="#platform-abcpibot" title="Packaging/porting to new platform">📦</a></td>
-
-</tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/1001Rem"><img src="https://avatars.githubusercontent.com/u/146172724?v=4?s=100" width="100px;" alt="1001Rem"/><br /><sub><b>1001Rem</b></sub></a><br /><a href="https://github.com/luc-github/ESP3D-WEBUI/commits?author=1001Rem" title="Code">💻</a> <a href="https://github.com/luc-github/ESP3D-WEBUI/issues?q=author%3A1001Rem" title="Bug reports">🐛</a></td>
+    </tr>
   </tbody>
 </table>
 
@@ -216,5 +202,3 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 <!-- prettier-ignore-end -->
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
-
-
