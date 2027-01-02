@@ -2,7 +2,7 @@
  TFT-source-factory.js - ESP3D WebUI shared Target file
 
  Copyright (c) 2020 Luc Lebosse. All rights reserved.
- LGPL v2.1 (see other target files for the full license text).
+ GPL v3 or later (see other target files for the full license text).
 
  Factory for TFT file sources (TFT SD card / TFT USB stick).
  The Marlin, Repetier and Smoothieware TFT sources were strictly identical
