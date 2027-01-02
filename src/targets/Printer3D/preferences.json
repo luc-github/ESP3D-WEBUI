@@ -531,8 +531,8 @@
                     {
                         "id": "tftmksusblistcmd",
                         "type": "text",
-                        "label": "P117",
-                        "value": "M998 0;M23 0:#;M24",
+                        "label": "P118",
+                        "value": "M998 0;M20 0:#",
                         "help": "S97",
                         "depend": [
                             {
@@ -592,7 +592,7 @@
                         ]
                     },
                     {
-                        "id": "tftmskusbplaycmd",
+                        "id": "tftmksusbplaycmd",
                         "type": "text",
                         "label": "P121",
                         "value": "M998 0;M23 0:#;M24",

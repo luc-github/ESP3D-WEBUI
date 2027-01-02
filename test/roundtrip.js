@@ -22,6 +22,7 @@ import {
 } from "../src/tabs/interface/importHelper"
 import { exportPreferencesSection } from "../src/tabs/interface/exportHelper"
 import { defaultPreferences } from "./stub-targets"
+import printerPreferences from "../src/targets/Printer3D/preferences.json"
 import {
     evalConnectionValue,
     connectionContains,
@@ -299,6 +300,36 @@ check("parser matches legacy eval on all real patterns", parserOk)
 check("contains: substring found", connectionContains("XYZA", "A") === true)
 check("contains: substring missing", connectionContains("XYZ", "A") === false)
 check("unknown expression fails open", evalConnectionValue("x", "??") === true)
+
+//------------------------------------------------------------------
+// 8 - MKS TFT USB commands: defaults and migration of saved preferences
+//------------------------------------------------------------------
+const usbCommands = (saved) => {
+    const [settings, errors] = importPreferencesSection(
+        printerPreferences.settings,
+        saved
+    )
+    const flat = exportPreferencesSection(formatPreferences(settings), false)
+    return [flat.tftmksusblistcmd, flat.tftmksusbplaycmd, errors].join(" | ")
+}
+const usbFixed = "M998 0;M20 0:# | M998 0;M23 0:#;M24 | false"
+check("MKS USB default commands", usbCommands({}) === usbFixed, usbCommands({}))
+const usbLegacy = {
+    tftmksusblistcmd: "M998 0;M23 0:#;M24",
+    tftmskusbplaycmd: "M998 0;M23 0:#;M24",
+}
+check(
+    "MKS USB wrong saved commands are fixed",
+    usbCommands(usbLegacy) === usbFixed,
+    usbCommands(usbLegacy)
+)
+check(
+    "MKS USB customised commands are kept",
+    usbCommands({
+        tftmksusblistcmd: "M20 0:#",
+        tftmskusbplaycmd: "M23 0:#;M24",
+    }) === "M20 0:# | M23 0:#;M24 | false"
+)
 
 //------------------------------------------------------------------
 console.log(

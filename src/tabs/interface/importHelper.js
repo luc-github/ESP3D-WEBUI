@@ -149,6 +149,25 @@ function formatPreferences(section) {
 }
 
 /**
+ * Fixes the settings saved with a wrong id or a wrong default value by a previous version.
+ * @param {Object} importedPreferences - The preferences to be imported section.
+ * @returns {Object} A copy of the preferences with the fixed settings.
+ */
+function fixLegacyPreferences(importedPreferences) {
+    const preferences = { ...importedPreferences }
+    //the id of the MKS TFT USB play command had a typo
+    if ("tftmskusbplaycmd" in preferences) {
+        if (!("tftmksusbplaycmd" in preferences))
+            preferences.tftmksusbplaycmd = preferences.tftmskusbplaycmd
+        delete preferences.tftmskusbplaycmd
+    }
+    //the default MKS TFT USB list command was a play command
+    if (preferences.tftmksusblistcmd == "M998 0;M23 0:#;M24")
+        preferences.tftmksusblistcmd = "M998 0;M20 0:#"
+    return preferences
+}
+
+/**
  * Imports preferences into the current preferences data.
  * @param {Object} currentPreferencesData - The current preferences data section.
  * @param {Object} importedPreferences - The preferences to be imported section.
@@ -180,8 +199,9 @@ function importPreferencesSection(currentPreferencesData, importedPreferences) {
     }
   
     if (importedPreferences) {
-      for (let key in importedPreferences) {
-        if (!updateElement(key, importedPreferences[key])) {
+      const preferences = fixLegacyPreferences(importedPreferences)
+      for (let key in preferences) {
+        if (!updateElement(key, preferences[key])) {
           hasErrors = true;
           console.log("Error with ", key);
         }

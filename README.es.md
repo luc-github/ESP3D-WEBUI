@@ -1,4 +1,4 @@
-[English](README.md) | [Français](README.fr.md) | **Español** | [简体中文](README.zh-cn.md) | [繁體中文](README.zh-tw.md)
+[English](README.md) | [Français](README.fr.md) | **Español** | [Italiano](README.it.md) | [简体中文](README.zh-cn.md) | [繁體中文](README.zh-tw.md)
 
 # ESP3D-WEBUI 3.X ![ESP3D-WEBUI](https://img.shields.io/badge/dynamic/json?label=Version&query=$.version&url=https://raw.githubusercontent.com/luc-github/ESP3D-WEBUI/refs/heads/3.X/info.json)
 
