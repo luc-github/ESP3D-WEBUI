@@ -139,6 +139,14 @@ Visite https://esp3d.io/es/
 
 <center><a href="https://esp3d.io/donate/?project=ESP3D-WEBUI"><img src="https://raw.githubusercontent.com/luc-github/luc-github/main/btn_donate.png"/></a></center>
 
+## Créditos
+
+- [Preact](https://preactjs.com/) (MIT): biblioteca de interfaz.
+- [Spectre.css](https://picturepan2.github.io/spectre/) (MIT): framework CSS, que incluye normalize.css (MIT).
+- [Feather](https://feathericons.com/) (MIT): iconos, mediante [preact-feather](https://www.npmjs.com/package/preact-feather) (MIT).
+
+Los textos completos de las licencias están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Colaboradores ✨
 
 Gracias a todas estas personas maravillosas: consulte la [lista de colaboradores](README.md#contributors-).

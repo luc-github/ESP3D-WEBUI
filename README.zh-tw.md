@@ -135,6 +135,14 @@ ESP3D 的 Discord：<https://discord.gg/Z4ujTwE>
 
 <center><a href="https://esp3d.io/donate/?project=ESP3D-WEBUI"><img src="https://raw.githubusercontent.com/luc-github/luc-github/main/btn_donate.png"/></a></center>
 
+## 致謝
+
+- [Preact](https://preactjs.com/)（MIT）：使用者介面函式庫。
+- [Spectre.css](https://picturepan2.github.io/spectre/)（MIT）：CSS 框架，其中包含 normalize.css（MIT）。
+- [Feather](https://feathericons.com/)（MIT）：圖示，透過 [preact-feather](https://www.npmjs.com/package/preact-feather)（MIT）使用。
+
+完整的授權條款請參閱 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 ## 貢獻者 ✨
 
 感謝所有這些出色的人：請參閱[貢獻者清單](README.md#contributors-)。
